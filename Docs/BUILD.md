@@ -23,7 +23,7 @@
 
 ### 正式发布
 
-发布前完成[开源发行检查](DISTRIBUTION.md)。带 YuReaderChannel 的测试构建会在签名和公证前退出。冻结正式源码时移除该字段并递增构建号。仅在获准发布安装包后创建正式标签并启动签名。提交审查通过的源码，给同一提交打上与版本号一致的 vX.Y.Z 标签。在干净检出中运行 bash Tools/release-check.sh，核对清单后再执行正式构建。
+发布前完成[开源发行检查](DISTRIBUTION.md)。带 YuReaderChannel 的测试构建会在签名和公证前退出。冻结正式源码时移除该字段并递增构建号。仅在获准发布安装包后创建正式标签并启动签名。提交审查通过的源码，给同一提交打上与版本号一致的 vX.Y.Z 标签。同版本重新发行时保留原标签，使用 `vX.Y.Z-build.N`，N 必须与 CFBundleVersion 一致。创建正式 Release 时设为最新版本，上传 `YuReader.dmg` 和 `YuReader.dmg.sha256`。在干净检出中运行 bash Tools/release-check.sh，核对清单后再执行正式构建。
 
 仅内置 python3.12 通过 Tools/Python.entitlements 允许载入不同签名的第三方原生扩展，供翻译和 MinerU 使用。此例外允许解释器加载未签名库，因此仅使用可信组件来源。主应用和其他二进制文件保留库验证。
 

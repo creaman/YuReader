@@ -10,6 +10,7 @@ final class Draft: ObservableObject {
 struct ModelSettings: View {
     @EnvironmentObject var reader: Reader
     @StateObject private var form = Draft()
+    @ObservedObject private var updater = UpdateChecker.shared
 
     func save() {
         do {
@@ -103,7 +104,7 @@ struct ModelSettings: View {
     enum Page: String, CaseIterable {
         case services = "模型服务", roles = "模型分配", tasks = "解读与任务"
         case chat = "知识库与问答"
-        case components = "组件管理", storage = "数据与存储"
+        case components = "组件管理", storage = "数据与存储", about = "关于"
         var icon: String {
             switch self {
             case .services: return "key"
@@ -112,6 +113,7 @@ struct ModelSettings: View {
             case .chat: return "bubble.left.and.bubble.right"
             case .components: return "shippingbox"
             case .storage: return "internaldrive"
+            case .about: return "info.circle"
             }
         }
     }
@@ -128,7 +130,7 @@ struct ModelSettings: View {
                     }
                 }.padding(.bottom, 14).padding(.leading, 6)
                 ForEach(Page.allCases, id: \.self) { item in
-                    if item == .components { Divider().padding(.vertical, 6) }
+                    if item == .components || item == .about { Divider().padding(.vertical, 6) }
                     Button { form.page = item } label: {
                         HStack(spacing: 9) {
                             Image(systemName: item.icon).frame(width: 20)
@@ -156,7 +158,7 @@ struct ModelSettings: View {
                 }
                     .padding(.horizontal, 22).padding(.top, 18)
                 Form { sections }.formStyle(.grouped).id(form.page)
-                if (form.page != .chat && form.page != .storage && form.page != .components) || form.draft != reader.prefs || !form.keys.isEmpty {
+                if form.page != .about && ((form.page != .chat && form.page != .storage && form.page != .components) || form.draft != reader.prefs || !form.keys.isEmpty) {
                     Divider()
                     HStack {
                         if form.testing { ProgressView().controlSize(.small) }
@@ -168,7 +170,8 @@ struct ModelSettings: View {
                 }
             }
         }.disabled(form.testing).frame(width: 780, height: 610)
-        .onAppear { form.page = .services; form.draft = reader.prefs; form.keys = [:]; form.status = "" }
+        .onAppear { form.page = updater.showAbout ? .about : .services; updater.showAbout = false; form.draft = reader.prefs; form.keys = [:]; form.status = "" }
+        .onChange(of:updater.showAbout) { if updater.showAbout { form.page = .about; updater.showAbout = false } }
         .onChange(of:form.draft.roles) { form.status = "" }
         .onDisappear { form.keys = [:] }
     }
@@ -218,6 +221,8 @@ struct ModelSettings: View {
             ChatSettings(chat:reader.chat)
         case .components:
             ComponentSettings()
+        case .about:
+            AboutReader()
         case .storage:
             StorageSettings(form: form)
         }

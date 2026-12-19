@@ -1,6 +1,6 @@
 # YuReader · 柚读
 
-**1.0.0 · Build 99**　 Apple Silicon · macOS 14+ · AGPL-3.0-only
+**1.0.0 · Build 100**　 Apple Silicon · macOS 14+ · AGPL-3.0-only
 
 [Website](https://yureader.xueqiusoft.com/) · [中文](README.md) · [User guide](Docs/GUIDE.md) · [Build](Docs/BUILD.md) · [Privacy](Docs/PRIVACY.md) · [Third-party notices](Docs/THIRD_PARTY.md)
 
@@ -8,7 +8,7 @@ A native macOS paper reader for Apple Silicon. Skim a paper, read the Chinese tr
 
 ## Get YuReader
 
-Build 99 is available as source. To try it now, follow the [local build steps](#build-from-source). Signed installers and SHA-256 checksums will be published on [GitHub Releases](https://github.com/creaman/YuReader/releases). Choose the .dmg file when available. GitHub’s source archives contain the project files.
+Download the signed `YuReader.dmg` and checksum from [GitHub Releases](https://github.com/creaman/YuReader/releases/latest). Quit YuReader, open the image and drag the app to Applications. Build 99 requires a manual download. From Build 100, choose 检查更新… in the app menu to check for updates.
 
 ![Original and Chinese PDFs in YuReader, using a purpose-written example](Docs/images/reading.png)
 

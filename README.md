@@ -1,6 +1,6 @@
 # 柚读 YuReader
 
-**1.0.0 · Build 99**　 Apple Silicon · macOS 14+ · AGPL-3.0-only
+**1.0.0 · Build 100**　 Apple Silicon · macOS 14+ · AGPL-3.0-only
 
 [官网](https://yureader.xueqiusoft.com/) · [English](README.en.md) · [使用指南](Docs/GUIDE.md) · [构建](Docs/BUILD.md) · [隐私](Docs/PRIVACY.md) · [第三方许可](Docs/THIRD_PARTY.md)
 
@@ -8,7 +8,7 @@
 
 ## 获取柚读
 
-Build 99 目前提供源码，可按下方步骤在 Mac 上自行构建。正式安装包和 SHA-256 校验值将通过 [GitHub Releases](https://github.com/creaman/YuReader/releases) 提供。届时请选择 .dmg 文件，标有 Source code 的压缩包仅包含源码。
+从 [GitHub Releases](https://github.com/creaman/YuReader/releases/latest) 下载 `YuReader.dmg` 和校验文件。打开镜像，将柚读拖入「应用程序」。Build 99 用户请手动下载安装。自 Build 100 起，可通过「检查更新…」查看新版本。
 
 ![柚读原中对照，自制双语示例](Docs/images/reading.png)
 

@@ -69,10 +69,23 @@ struct HelpView: NSViewRepresentable {
 
 struct HelpCommands: Commands {
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
+    @ObservedObject private var updater = UpdateChecker.shared
+
+    private func about() {
+        updater.showAbout = true
+        openSettings()
+    }
 
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
-            Button("关于柚读") { openWindow(id:"about") }
+            Button("关于柚读") { about() }
+        }
+        CommandGroup(after: .appSettings) {
+            Button("检查更新…") {
+                about()
+                updater.check()
+            }.disabled(updater.isChecking)
         }
         CommandGroup(replacing: .help) {
             Button("柚读使用帮助") { HelpView.navigate(.start); openWindow(id:"help") }
@@ -80,60 +93,121 @@ struct HelpCommands: Commands {
             Button("隐私与数据安全") { HelpView.navigate(.privacy); openWindow(id:"help") }
             Button("开源许可与致谢") { HelpView.navigate(.licenses); openWindow(id:"help") }
             Divider()
-            ProjectLinks()
+            Button("项目主页") { NSWorkspace.shared.open(ProjectURL.home) }
+            Button("意见反馈") { NSWorkspace.shared.open(ProjectURL.feedback) }
         }
     }
 }
 
-private struct ProjectLinks: View {
-    private let homepage = URL(string:"https://yureader.xueqiusoft.com/")!
+private enum ProjectURL {
+    static let home = URL(string:"https://yureader.xueqiusoft.com/")!
+    static let repository = URL(string:"https://github.com/creaman/YuReader")!
+    static let feedback = repository.appendingPathComponent("issues")
+}
+
+private struct ExternalLink: View {
+    let title:String
+    let destination:URL
+
+    init(_ title:String, destination:URL) {
+        self.title = title
+        self.destination = destination
+    }
 
     var body:some View {
-        Group {
-            Button("项目主页") { NSWorkspace.shared.open(homepage) }
-            Button("意见反馈") { NSWorkspace.shared.open(URL(string:"https://github.com/creaman/YuReader/issues")!) }
+        Link(destination:destination) {
+            HStack(spacing:3) {
+                Text(title)
+                Image(systemName:"arrow.up.right").font(.caption.bold()).accessibilityHidden(true)
+            }
         }
-        .disabled(Bundle.main.object(forInfoDictionaryKey:"YuReaderChannel") != nil)
-        .help(Bundle.main.object(forInfoDictionaryKey:"YuReaderChannel") == nil ? "在浏览器中打开" : "公开发行后可用")
+        .accessibilityLabel(title)
+        .help("在浏览器中打开")
     }
 }
 
 struct AboutReader: View {
     @Environment(\.openWindow) private var openWindow
-    @StateObject private var updater = UpdateChecker()
+    @ObservedObject private var updater = UpdateChecker.shared
     private let info = Bundle.main.infoDictionary ?? [:]
     private var version:String {
         let release = ["CFBundleShortVersionString", "YuReaderChannel"].compactMap { info[$0] as? String }.joined(separator:" ")
         return release + " (Build " + (info["CFBundleVersion"] as? String ?? "—") + ")"
     }
 
-    var body:some View {
-        VStack(spacing:10) {
-            Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:88,height:88)
-            Text("柚读  YuReader").font(.title.bold())
-            Text(version).foregroundStyle(.secondary).textSelection(.enabled)
-            Text("论文阅读、翻译与智能解读").padding(.vertical,6)
-            Divider()
-            HStack(spacing:22) { ProjectLinks() }
-            HStack(spacing:22) {
+    var body: some View {
+        Section {
+            HStack(spacing:12) {
+                Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:58,height:58)
+                VStack(alignment:.leading, spacing:4) {
+                    Text("柚读 YuReader").font(.title3.bold())
+                    Text(version).foregroundStyle(.secondary).textSelection(.enabled)
+                }
+                Spacer()
+                if updater.isChecking { ProgressView().controlSize(.small) }
+                Button("检查更新") { updater.check() }.disabled(updater.isChecking)
+            }
+            HStack {
+                Text(updater.status).foregroundStyle(.secondary)
+                Spacer()
+                if updater.newer, let release = updater.release {
+                    if let url = release.download {
+                        Link(destination:url) {
+                            Label("下载 \(release.version)", systemImage:"arrow.down.circle")
+                        }
+                        .buttonStyle(.borderedProminent).help("在浏览器中下载 DMG，打开后拖入「应用程序」")
+                    } else {
+                        ExternalLink("查看发行页", destination:release.page)
+                    }
+                }
+            }
+        }
+        Section("更新日志") {
+            if let release = updater.release {
+                DisclosureGroup("YuReader \(release.displayVersion)", isExpanded:$updater.expanded) {
+                    ExternalLink("完整发行说明", destination:release.page)
+                        .frame(maxWidth:.infinity, alignment:.leading)
+                    Text(release.formattedNotes)
+                        .font(.callout).textSelection(.enabled).fixedSize(horizontal:false, vertical:true)
+                        .frame(maxWidth:.infinity, alignment:.leading).padding(.vertical,6)
+                }
+            }
+            ExternalLink("历史版本与更新日志", destination:AppRelease.history)
+        }
+        Section {
+            HStack(spacing:20) {
+                Button("使用帮助") { HelpView.navigate(.start); openWindow(id:"help") }
                 Button("隐私与数据安全") { HelpView.navigate(.privacy); openWindow(id:"help") }
                 Button("开源许可与致谢") { HelpView.navigate(.licenses); openWindow(id:"help") }
+            }.buttonStyle(.link)
+            HStack(spacing:20) {
+                ExternalLink("项目主页", destination:ProjectURL.home)
+                ExternalLink("GitHub 源码", destination:ProjectURL.repository)
+                ExternalLink("意见反馈", destination:ProjectURL.feedback)
             }
-            HStack(spacing: 10) {
-                Button("检查更新…") { updater.check() }
-                    .disabled(updater.isChecking)
-                if updater.isChecking { ProgressView().controlSize(.small) }
-            }
-            if let url = updater.releaseURL, let version = updater.latestVersion {
-                HStack(spacing: 6) {
-                    Text("发现 \(version)").foregroundStyle(.secondary)
-                    Link("查看发行版", destination: url)
-                }.font(.caption)
-            } else if !updater.status.isEmpty {
-                Text(updater.status).font(.caption).foregroundStyle(.secondary)
-            }
-            Text("© 2026 Hangzhou Xueyou Technology Co., Ltd.").font(.caption).foregroundStyle(.secondary).padding(.top,8)
+        } header: {
+            Text("帮助与项目信息")
+        } footer: {
+            Text("© 2026 Hangzhou Xueyou Technology Co., Ltd.").font(.caption).foregroundStyle(.secondary)
         }
-        .buttonStyle(.link).frame(width:310).padding(26)
+    }
+}
+
+private extension AppRelease {
+    var formattedNotes: AttributedString {
+        var result = AttributedString()
+        for raw in (body ?? "").components(separatedBy:.newlines) {
+            var line = raw.trimmingCharacters(in:.whitespaces)
+            guard !line.isEmpty, line != "# YuReader \(version)" else { continue }
+            let heading = line.hasPrefix("#")
+            if heading { line = String(line.drop(while:{ $0 == "#" || $0 == " " })) }
+            if line.hasPrefix("- ") || line.hasPrefix("* ") { line = "•  " + line.dropFirst(2) }
+            if !result.characters.isEmpty { result += AttributedString(heading ? "\n\n" : "\n") }
+            var text = (try? AttributedString(markdown:line, options:.init(interpretedSyntax:.inlineOnly))) ?? AttributedString(line)
+            text.link = nil
+            if heading { text.font = Font.headline }
+            result += text
+        }
+        return result.characters.isEmpty ? AttributedString("此版本未提供更新说明。") : result
     }
 }

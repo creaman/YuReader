@@ -11,7 +11,9 @@ build=$(plutil -extract CFBundleVersion raw Info.plist)
 [[ $(git rev-parse --show-toplevel) == "$PWD" ]] || fail "use a repository checkout"
 state=$(git status --porcelain --untracked-files=all)
 [[ -z $state ]] || fail "uncommitted source changes"
-[[ $(git rev-parse --verify "refs/tags/v$version^{commit}") == "$(git rev-parse HEAD)" ]] || fail "expected v$version on HEAD"
+tag="v$version"
+if git show-ref --verify --quiet "refs/tags/$tag-build.$build"; then tag="$tag-build.$build"; fi
+[[ $(git rev-parse --verify "refs/tags/$tag^{commit}") == "$(git rev-parse HEAD)" ]] || fail "expected $tag on HEAD"
 for file in LICENSE README.md README.en.md SECURITY.md CHANGELOG.md CONTRIBUTING.md Docs/images/reading.png Docs/ComponentSources.tsv Docs/ResourceHashes.tsv Docs/{PRIVACY,THIRD_PARTY,BUILD,TESTING,DISTRIBUTION,RELEASE_REVIEW,ACCEPTANCE,COPYRIGHT}.md Tools/runtime-notices.sh Resources/{Dependencies.tsv,ComponentLicenses.txt,RuntimeLicenses.txt}; do
     git ls-files --error-unmatch "$file" >/dev/null && test -s "$file" || fail "missing $file"
 done

@@ -1,77 +1,103 @@
-import Foundation
 import SwiftUI
 
-@MainActor final class UpdateChecker: ObservableObject {
-    @Published private(set) var isChecking = false
-    @Published private(set) var status = ""
-    @Published private(set) var latestVersion: String?
-    @Published private(set) var releaseURL: URL?
+struct AppRelease: Decodable {
+    struct Asset: Decodable {
+        let name, state: String
+        let size: Int
+        let browser_download_url: String
+    }
+    let tag_name: String
+    let draft, prerelease: Bool
+    let body: String?
+    let assets: [Asset]
 
-    private struct Release: Decodable {
-        let tagName: String
-        let htmlURL: URL
-        let draft: Bool
-        let prerelease: Bool
+    static let history = URL(string:"https://github.com/creaman/YuReader/releases")!
+    private var parts: [String] {
+        let tag = tag_name.hasPrefix("v") ? String(tag_name.dropFirst()) : tag_name
+        return tag.components(separatedBy:"-build.")
+    }
+    var version: String { parts[0] }
+    var displayVersion: String { parts.count == 2 ? "\(version) · Build \(parts[1])" : version }
+    var page: URL { Self.history.appendingPathComponent("tag").appendingPathComponent(tag_name) }
+    var download: URL? {
+        let url = Self.history.appendingPathComponent("download").appendingPathComponent(tag_name).appendingPathComponent("YuReader.dmg")
+        return assets.contains {
+            $0.name == "YuReader.dmg" && $0.state == "uploaded" && $0.size > 0 &&
+            $0.browser_download_url == url.absoluteString
+        } ? url : nil
+    }
 
-        enum CodingKeys: String, CodingKey {
-            case tagName = "tag_name"
-            case htmlURL = "html_url"
-            case draft, prerelease
+    func compare(to installed: String, build: Int? = nil) throws -> ComparisonResult {
+        func numbers(_ text: String) -> [Int]? {
+            let parts = text.split(separator:".", omittingEmptySubsequences:false)
+            let values = parts.compactMap { Int($0) }
+            guard parts.count == 3, values.count == 3, values.allSatisfy({ $0 >= 0 }),
+                  values.map(String.init).joined(separator:".") == text else { return nil }
+            return values
         }
+        guard !draft, !prerelease, let remote = numbers(version), let local = numbers(installed) else {
+            throw URLError(.cannotParseResponse)
+        }
+        if parts.count > 1 {
+            guard parts.count == 2, let number = Int(parts[1]), number > 0, String(number) == parts[1] else {
+                throw URLError(.cannotParseResponse)
+            }
+            if remote == local, let build, number != build {
+                return number > build ? .orderedDescending : .orderedAscending
+            }
+        }
+        if remote == local { return .orderedSame }
+        return remote.lexicographicallyPrecedes(local) ? .orderedAscending : .orderedDescending
     }
 
-    private var currentVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
+    static func latest() async throws -> AppRelease {
+        let endpoint = URL(string:"https://api.github.com/repos/creaman/YuReader/releases/latest")!
+        var request = URLRequest(url:endpoint, cachePolicy:.reloadIgnoringLocalCacheData, timeoutInterval:15)
+        request.setValue("application/vnd.github+json", forHTTPHeaderField:"Accept")
+        request.setValue("YuReader", forHTTPHeaderField:"User-Agent")
+        let session = URLSession(configuration:.ephemeral)
+        defer { session.invalidateAndCancel() }
+        let (data,response) = try await session.data(for:request)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+        return try JSONDecoder().decode(Self.self, from:data)
     }
+}
+
+@MainActor final class UpdateChecker: ObservableObject {
+    static let shared = UpdateChecker()
+    @Published var showAbout = false
+    @Published var expanded = false
+    @Published private(set) var isChecking = false
+    @Published private(set) var status = "手动检查 GitHub 上的最新正式版。"
+    @Published private(set) var release: AppRelease?
+    @Published private(set) var newer = false
 
     func check() {
         guard !isChecking else { return }
         isChecking = true
         status = "正在检查更新…"
-        latestVersion = nil
-        releaseURL = nil
+        release = nil
+        newer = false
         Task {
             defer { isChecking = false }
             do {
-                let endpoint = URL(string: "https://api.github.com/repos/creaman/YuReader/releases/latest")!
-                var request = URLRequest(url: endpoint)
-                request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-                request.setValue("YuReader/\(currentVersion)", forHTTPHeaderField: "User-Agent")
-                let (data, response) = try await URLSession.shared.data(for: request)
-                guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-                    throw URLError(.badServerResponse)
+                let latest = try await AppRelease.latest()
+                let current = Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? ""
+                let build = Bundle.main.object(forInfoDictionaryKey:"CFBundleVersion") as? String
+                switch try latest.compare(to:current, build:build.flatMap(Int.init)) {
+                case .orderedDescending:
+                    newer = true
+                    status = "发现新版本 \(latest.displayVersion)"
+                case .orderedSame: status = "已是最新正式版。"
+                case .orderedAscending: status = "当前版本高于最新正式版。"
                 }
-                let release = try JSONDecoder().decode(Release.self, from: data)
-                guard !release.draft, !release.prerelease else {
-                    status = "当前没有可用的正式更新。"
-                    return
-                }
-                let version = release.tagName.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
-                latestVersion = version
-                releaseURL = release.htmlURL
-                if isNewer(version, than: currentVersion) {
-                    status = "发现新版本 (version)"
-                } else {
-                    status = "当前已是最新版本。"
-                    latestVersion = nil
-                    releaseURL = nil
-                }
-            } catch is CancellationError {
-                status = "检查已取消。"
+                expanded = newer
+                release = latest
             } catch {
-                status = "检查更新失败，请稍后重试。"
+                status = "检查失败，请稍后重试或查看历史版本。"
             }
         }
-    }
-
-    private func isNewer(_ candidate: String, than current: String) -> Bool {
-        let lhs = candidate.split(separator: ".").map { Int($0) ?? 0 }
-        let rhs = current.split(separator: ".").map { Int($0) ?? 0 }
-        for index in 0..<max(lhs.count, rhs.count) {
-            let left = index < lhs.count ? lhs[index] : 0
-            let right = index < rhs.count ? rhs[index] : 0
-            if left != right { return left > right }
-        }
-        return false
     }
 }

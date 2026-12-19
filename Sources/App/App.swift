@@ -69,7 +69,6 @@ private let appName = Bundle.main.object(forInfoDictionaryKey:"CFBundleDisplayNa
                 }.keyboardShortcut("k")
                 Button("定位当前论文") {if !HelpView.isActive {reader.locateCurrent()}}.keyboardShortcut("l")
             }
-            HelpCommands()
             CommandGroup(replacing: .newItem) {
                 Button("导入 PDF…") { reader.choose() }.keyboardShortcut("o")
                 Button("论文信息…") {
@@ -79,11 +78,10 @@ private let appName = Bundle.main.object(forInfoDictionaryKey:"CFBundleDisplayNa
                 }.keyboardShortcut("i")
             }
         }
-        Window("关于柚读", id:"about") { AboutReader() }
-            .windowResizability(.contentSize)
         Window("柚读使用帮助",id:"help") { HelpView().frame(minWidth:420,minHeight:380) }
             .defaultSize(width:850,height:660)
         Settings { ModelSettings().environmentObject(reader) }
+            .commands { HelpCommands() }
     }
 }
 
