@@ -12,6 +12,7 @@ nav{padding:9px 13px 9px 17px;pointer-events:auto;border-radius:40px;font-size:1
 .pill{padding:7px 18px;background:#126556;color:white;border-radius:30px}
 .hero{text-align:center;position:relative;isolation:isolate;overflow:clip;background:radial-gradient(ellipse at 90% 18%,#ffefd5,transparent 36%),radial-gradient(ellipse at 10% 24%,#bceee3,transparent 48%),#effbf8;padding:clamp(129px,12vw,178px) 0 0}
 .tag{display:inline-block;font-size:13px;padding:5px 16px;border-radius:25px}
+.hero-actions{display:flex;justify-content:center;align-items:center;gap:18px;margin-top:30px}.hero-actions .pill{font-size:16px;padding:11px 24px}.hero-actions .quiet{font-size:15px;color:#176f62}
 h1,h2,h3,p,blockquote{margin:0}
 h1{font-size:clamp(34px,5.65vw,84px);letter-spacing:-.055em;line-height:1.18;margin:24px auto 20px}
 em{font-style:normal;color:#108371}
@@ -61,6 +62,7 @@ footer{padding:22px;font-size:13px;color:#4a6661}
 @media(max-width:820px){
 nav{gap:10px;padding:7px 10px}.logo{font-size:16px}.logo img{width:34px;height:34px}
 nav>a:not(.logo,.pill){display:none}.pill{padding:6px 12px;font-size:13px}
+ .hero-actions{flex-direction:column;gap:10px}
 em{display:block}.preview{padding:4px;border-radius:12px}.preview img{border-radius:9px}
 .step,.step:nth-child(odd),.features{grid-template-columns:1fr;gap:26px}
 .step:nth-child(odd) .scene{order:0}

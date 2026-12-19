@@ -100,6 +100,7 @@ private struct ProjectLinks: View {
 
 struct AboutReader: View {
     @Environment(\.openWindow) private var openWindow
+    @StateObject private var updater = UpdateChecker()
     private let info = Bundle.main.infoDictionary ?? [:]
     private var version:String {
         let release = ["CFBundleShortVersionString", "YuReaderChannel"].compactMap { info[$0] as? String }.joined(separator:" ")
@@ -117,6 +118,19 @@ struct AboutReader: View {
             HStack(spacing:22) {
                 Button("隐私与数据安全") { HelpView.navigate(.privacy); openWindow(id:"help") }
                 Button("开源许可与致谢") { HelpView.navigate(.licenses); openWindow(id:"help") }
+            }
+            HStack(spacing: 10) {
+                Button("检查更新…") { updater.check() }
+                    .disabled(updater.isChecking)
+                if updater.isChecking { ProgressView().controlSize(.small) }
+            }
+            if let url = updater.releaseURL, let version = updater.latestVersion {
+                HStack(spacing: 6) {
+                    Text("发现 \(version)").foregroundStyle(.secondary)
+                    Link("查看发行版", destination: url)
+                }.font(.caption)
+            } else if !updater.status.isEmpty {
+                Text(updater.status).font(.caption).foregroundStyle(.secondary)
             }
             Text("© 2026 Hangzhou Xueyou Technology Co., Ltd.").font(.caption).foregroundStyle(.secondary).padding(.top,8)
         }
