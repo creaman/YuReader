@@ -1,0 +1,872 @@
+import SwiftUI
+import PDFKit
+import WebKit
+import NaturalLanguage
+import CryptoKit
+
+
+@MainActor final class Reader: ObservableObject {
+    static let prefsFile = Library.settings.appendingPathComponent("settings.json")
+    static let indexFile = Library.papers.appendingPathComponent("papers.json")
+    @Published var prefs = Library.load(prefsFile, fallback: Preferences())
+    @Published var papers = [Paper]()
+    var transferring = false
+    private var libraryBlocked = false
+    @Published var infoDraft:InfoDraft?
+    @Published var summaries=[String:PaperSummary]()
+    private var metadataObserver:NSObjectProtocol?
+    @Published var current: String?
+    @Published var briefNotes:[Note] = []
+    @Published var deepNotes:[Note] = []
+    private(set) var readingSection=0
+    private(set) var sectionFraction:Double=0
+    @Published private(set) var readingRevision=0
+    let find=PDFSearch()
+    @Published var rightActive=false
+    @Published var otherPosition:PDFPosition?
+    var activePDF:PDFView {dual && rightActive ? second:pdf}
+    var activePage:Int {dual && rightActive && !synced ? otherPosition?.page ?? page:page}
+    func activate(_ view:PDFView) {
+        guard dual else {return}
+        guard rightActive != (view===second) else {return}
+        if synced,let visible=position(in:view) {
+            anchor=visible
+            page=visible.page
+        }
+        rightActive=view===second
+        remember(delayed:true)
+    }
+    func recordSection(_ index:Int, fraction:Double) {
+        guard notes.indices.contains(index),fraction.isFinite else {return}
+        readingSection=index
+        sectionFraction=min(1,max(0,fraction))
+        remember(delayed:true)
+    }
+    private func restoreSection(_ saved:ReadingPlace) {
+        let valid=saved.quick==quickSelected && notes.indices.contains(saved.section)
+        readingSection=valid ? saved.section:0
+        sectionFraction=valid ? saved.sectionFraction:0
+        readingRevision += 1
+    }
+    @Published var quickSelected = false
+    @Published var notes: [Note] = []
+    @Published var page = 0
+    @Published private(set) var mode = ReadingMode.original
+    var chinese: Bool { mode == .chinese }
+    var dual: Bool { mode == .comparison }
+    @Published private var notesExpanded = true
+    var complete: Bool { !notes.isEmpty && notes.count == notes.first?.topicCount }
+    var notesVisible: Bool { !dual && notesExpanded && complete }
+    @Published private(set) var sourceChinese = false
+    var canTranslate: Bool { !sourceChinese && translationJob == nil }
+    var canSwitchLanguage: Bool { available }
+    var layoutPending = false
+    @Published private(set) var synced = true
+    func toggleSync() {
+        guard dual else {return}
+        if !synced && rightActive,let other=otherPosition {
+            page=other.page
+            anchor=(page,other.fraction)
+        }
+        if synced {
+            let left=layoutPending ? nil:position(in:sourceView),right=layoutPending ? nil:position(in:second)
+            if rightActive,let left {page=left.page;anchor=left}
+            otherPosition=PDFPosition(page:right?.page ?? page,fraction:right?.fraction ?? anchor.fraction)
+        } else {otherPosition=nil}
+        synced.toggle()
+        remember()
+        scheduleLayout()
+    }
+    @Published var error: String?
+    let queue = JobQueue(file: Library.tasks)
+    @Published var showQueue = false
+    var translationJob:Job? { queue.current(current,.translation) }
+    @Published var available = false
+    var paper: Paper? { papers.first { $0.id == current } }
+    let chat=ChatSession()
+    @Published var asking=false
+    @Published var translationRevision=0
+    let annotationHistory=AnnotationHistory()
+    @Published var twoPages=false
+    @Published var fitPage=false
+    var spread:Bool {twoPages && !dual}
+    // Manual zoom changes the current scale without changing the next fit action.
+    @Published private var preferredWholePage:Bool?
+    var fitsWholePage:Bool {preferredWholePage ?? spread}
+    func chooseFit(wholePage:Bool) {
+        preferredWholePage=wholePage
+        fitLayout()
+    }
+    func fitLayout() {
+        setZoom(1,whole:fitsWholePage)
+    }
+    func changeLayout(_ two:Bool) {
+        twoPages=two
+        fitLayout()
+    }
+    func loadTranslationForMarks(_ paper:Paper) {
+        guard current==paper.id,second.document==nil,let doc=openPDF(paper.translation),doc.pageCount==paper.pages else {return}
+        second.document=doc
+        second.highlights.attach(paper,translated:true)
+        translationMap=paper.verifiedMap()
+    }
+    let sourceView = AskPDFView()
+    var pdf: PDFView { chinese ? second : sourceView }
+    var original: PDFDocument?
+    // Keep recently drawn pages backed by their document while PDFKit
+    // finishes rendering. Atomic replacement changes the file identity.
+    private let documents: NSCache<NSObject,PDFDocument> = {
+        let cache=NSCache<NSObject,PDFDocument>()
+        cache.countLimit=8
+        return cache
+    }()
+    // Keep a bounded set of detached documents until outstanding page draws settle.
+    private var retiring=[PDFDocument]()
+    private var releaseDraws:Task<Void,Never>?
+    private func finishDrawing(_ views:[PDFView]) {
+        for view in views {
+            guard let document=view.document else {continue}
+            retiring.removeAll{$0===document}
+            retiring.append(document)
+        }
+        if retiring.count>12 {retiring.removeFirst(retiring.count-12)}
+        releaseDraws?.cancel()
+        releaseDraws=Task { @MainActor [weak self] in
+            do {try await Task.sleep(for:.seconds(4))} catch {return}
+            self?.retiring.removeAll()
+        }
+    }
+    private func openPDF(_ url:URL) -> PDFDocument? {
+        let file=URL(fileURLWithPath:url.path)
+        guard let values=try? file.resourceValues(forKeys:[.fileResourceIdentifierKey]),
+              let key=values.fileResourceIdentifier as? NSObject else { return PDFDocument(url:file) }
+        if let document=documents.object(forKey:key) { return document }
+        guard let document=PDFDocument(url:file) else { return nil }
+        documents.setObject(document,forKey:key)
+        return document
+    }
+    var translationMap:ParagraphMap?
+    let second = AskPDFView()
+    static let groupsFile = Library.papers.appendingPathComponent("collections.json")
+    @Published var organizer = Organizer()
+    @Published var columns=NavigationSplitViewVisibility.automatic
+    @Published var switching=false
+    @Published var locateRequest=0
+    @Published var browser=LibraryBrowser()
+    @Published var indexedIDs=Set<String>()
+    @Published var scope = "all"
+    @Published var search = ""
+    @Published var notice:ReaderNotice?
+    @Published private(set) var importProgress:String?
+    private(set) var importTask:Task<Void,Never>?
+    private var lastImport:UUID?
+    private var noticeTimer: Task<Void, Never>?
+    var moving = false
+    var anchor: (page:Int, fraction:CGFloat) = (0,0)
+    var zoom: CGFloat = 1
+    var clips: [ObjectIdentifier:NSObjectProtocol] = [:]
+
+    deinit { if let metadataObserver {NotificationCenter.default.removeObserver(metadataObserver)} }
+
+    init() {
+        queue.setLimit(prefs.concurrency ?? 2)
+        queue.onStorageError = { [weak self] error in self?.error = "队列保存失败 · " + error.localizedDescription }
+        queue.onDiscard = { [weak self] job in
+            guard let paper = self?.papers.first(where:{ $0.id == job.paperID }) else { return }
+            let folder = paper.checkpoint(job.id)
+            if FileManager.default.fileExists(atPath:folder.path) { try? FileManager.default.removeItem(at:folder) }
+        }
+        queue.changed = { [weak self] in self?.objectWillChange.send() }
+        queue.onFailure = { [weak self] job in
+            let message = "\(job.kind.rawValue) · \(job.status) · \(job.failure ?? "")"
+            Journal.write("\(job.paperID.prefix(8)) \(message)")
+            if self?.current == job.paperID { self?.showNotice(job.kind.rawValue+"失败",action:.tasks,details:message) }
+        }
+        for view in [sourceView, second] {
+            view.highlights.history=annotationHistory
+            view.highlights.install(view)
+            view.highlights.failure = { [weak self] in self?.error=$0 }
+            view.activate = { [weak self,weak view] in if let view {self?.activate(view)} }
+            view.zoomEnded = { [weak self,weak view] in
+                guard let self,let view,view.bounds.width>40,
+                      let page=view.currentPage else {return}
+                self.setZoom(self.relativeScale(view,page))
+            }
+            view.highlights.notice = { [weak self] text in self?.showNotice(text) }
+            view.highlights.askEntry = { [weak self,weak view] entry in
+                guard let self,let view else {return}
+                self.askAnnotation(AnnotationRow(entry:entry,translated:view===self.second))
+            }
+            view.displayMode = .singlePageContinuous
+            view.displayDirection = .vertical
+            view.backgroundColor = .windowBackgroundColor
+            view.autoScales = false
+        }
+        // Never treat unreadable metadata as an empty library or prune its pending jobs.
+        do {
+            let list = try Self.readCatalog(Self.indexFile, empty: [Paper]())
+            guard Set(list.map(\.id)).count == list.count,
+                  list.allSatisfy({ $0.pages > 0 && !$0.id.isEmpty && !$0.id.contains("/") && $0.id != "." && $0.id != ".." }) else {
+                throw ReaderError("论文索引包含无效或重复记录，已保留文件并暂停写入。请从备份恢复索引。")
+            }
+            let groups = try Self.readCatalog(Self.groupsFile, empty: Organizer())
+            organizer = groups
+            var catalog=[String:PaperSummary]()
+            papers=list.map { item in
+                let record=try? MetadataStore.load(item)
+                let entry=item.displaying(record)
+                catalog[item.id]=PaperSummary(entry,record)
+                return entry
+            }
+            summaries=catalog
+            browser.restore(Set(catalog.keys))
+            indexedIDs=Set(list.filter{$0.indexed}.map{$0.id})
+            metadataObserver=NotificationCenter.default.addObserver(forName:MetadataStore.changed,object:nil,queue:.main) { [weak self] event in
+                guard let item=event.object as? Paper else {return}
+                Task { @MainActor in
+                    self?.refreshSummary(item,record:try? MetadataStore.load(item))
+                }
+            }
+        } catch {
+            libraryBlocked = true
+            self.error = error.localizedDescription
+            return
+        }
+        let last = UserDefaults.standard.string(forKey: "reading.last")
+        if case let .reading(id) = LibrarySelection.resolve(last,papers:papers) {
+            select(id,recordVisit:false)
+        } else {
+            clearSelection()
+        }
+        do { try queue.restore { self.recoveryWork($0) } }
+        catch { self.error = "无法恢复队列 · " + error.localizedDescription }
+    }
+
+    private static func readCatalog<T:Decodable>(_ url:URL, empty:T) throws -> T {
+        do { return try JSONDecoder().decode(T.self,from:Data(contentsOf:url)) }
+        catch let error as CocoaError where error.code == .fileReadNoSuchFile { return empty }
+        catch { throw ReaderError("无法读取论文库中的 \(url.lastPathComponent)。已暂停导入和分组修改。请检查文件权限或从备份恢复后重新打开应用。") }
+    }
+
+    func canEditLibrary() -> Bool {
+        if libraryBlocked { error = "论文库暂不可写。请检查权限或从备份恢复后重新打开应用。" }
+        return !libraryBlocked
+    }
+
+    @Published var trail = ReadingHistory()
+    private var pendingSave: Task<Void, Never>?
+    var place: ReadingPlace? {
+        guard let current, paper != nil else { return nil }
+        return ReadingPlace(id:current, page:page, fraction:anchor.fraction, zoom:zoom,
+                            mode:mode, expanded:notesExpanded, quick:quickSelected, synced:synced, other:otherPosition,rightActive:dual && rightActive,
+                            section:readingSection,sectionFraction:sectionFraction,twoPages:twoPages,fitPage:fitPage,preferredWholePage:preferredWholePage)
+    }
+    func remember(delayed: Bool = false) {
+        pendingSave?.cancel()
+        guard delayed else { place?.save(); return }
+        pendingSave = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            if !Task.isCancelled { self?.place?.save() }
+        }
+    }
+    func markLocation() {
+        if let place { trail.record(place) }
+    }
+    func navigate(forward: Bool) {
+        guard let place else { return }
+        let prior = trail
+        guard let next = trail.step(forward:forward, from:place) else { return }
+        restore(next)
+        if current != next.id { trail = prior }
+    }
+    func restore(_ saved: ReadingPlace) {
+        guard let item = papers.first(where: { $0.id == saved.id }) else { return }
+        if current != saved.id { select(saved.id, fromChat:true) }
+        guard current == saved.id else { return }
+        let restored = saved.valid(pages:item.pages, translated:canSwitchLanguage)
+        switchPDF(restored.mode)
+        twoPages=restored.twoPages ?? false
+        preferredWholePage=restored.preferredWholePage
+        fitPage=restored.fitPage ?? false
+        zoom = restored.zoom
+        notesExpanded = restored.expanded
+        if restored.quick != quickSelected && !(restored.quick ? briefNotes : deepNotes).isEmpty {
+            quickSelected = restored.quick
+            notes = quickSelected ? briefNotes : deepNotes
+        }
+        rightActive=dual && restored.rightActive
+        synced=restored.synced
+        otherPosition=restored.other
+        restoreSection(restored)
+        go(restored.page, fraction:restored.fraction, record:false)
+        scheduleLayout()
+    }
+    func nudgeZoom(_ factor:CGFloat) {
+        let current=activePDF.currentPage.map{relativeScale(activePDF,$0)} ?? zoom
+        setZoom(current*factor)
+    }
+    func setZoom(_ scale: CGFloat,whole:Bool=false) {
+        fitPage=whole
+        zoom = min(5,max(0.4,scale))
+        layoutPDFs()
+        remember()
+    }
+    func clearSelection() {
+        // Save the paper's position independently of the selection restored at launch.
+        remember()
+        UserDefaults.standard.removeObject(forKey:"reading.last")
+        moving = true
+        defer { moving = false }
+        readingSection=0
+        sectionFraction=0
+        synced=true
+        otherPosition=nil
+        notice=nil
+        find.close(); find.query=""
+        rightActive=false
+        current = nil
+        finishDrawing([sourceView,second])
+        for view in [sourceView,second] {
+            if let token = clips.removeValue(forKey:ObjectIdentifier(view)) {
+                NotificationCenter.default.removeObserver(token)
+            }
+            view.highlightedSelections = nil
+            view.highlights.detach()
+            view.document = nil
+        }
+        original = nil
+        documents.removeAllObjects()
+        translationMap = nil
+        briefNotes = []
+        deepNotes = []
+        notes = []
+        quickSelected = false
+        sourceChinese = false
+        available = false
+        mode = .original
+        page = 0
+        anchor = (0,0)
+        zoom = 1
+        chat.useLibraryIfIdle()
+    }
+
+    func select(_ id: String,fromChat:Bool=false,preserveScope:Bool=false,recordVisit:Bool=true) {
+        guard id != current, papers.contains(where: { $0.id == id }) else { return }
+        guard let target = papers.first(where:{$0.id == id}),
+              let document = openPDF(target.original), !document.isLocked, document.pageCount == target.pages else {
+            error = "无法打开论文库中的 PDF。请重新导入相同的原始文件以修复副本。"
+            return
+        }
+        if !preserveScope && !matches(id,scope) {changeScope("all")}
+        if recordVisit {browser.visit(id,freeze:scope=="recent" || browser.order == .recent)}
+        if !fromChat { markLocation() }
+        remember()
+        moving = true
+        if !fromChat && !chat.busy && chat.draft.isEmpty && chat.keywords.isEmpty && chat.focus == nil
+            && (!asking || (chat.thread.turns.isEmpty && chat.thread.range == .current)) {
+            chat.open(id)
+        }
+        readingSection=0
+        notice=nil
+        find.close(); find.query=""
+        finishDrawing([sourceView,second])
+        current = id
+        guard let paper else { return }
+        func edition(_ file:URL, quick:Bool) -> [Note] {
+            guard FileManager.default.fileExists(atPath:file.path) else {return []}
+            do {return try Note.read(file,pages:paper.pages,quick:quick)}
+            catch {
+                showNotice("部分解读无法读取，已保留文件。请检查备份或重新生成。")
+                return []
+            }
+        }
+        briefNotes = edition(paper.brief,quick:true)
+        deepNotes = edition(paper.notes,quick:false)
+        let stored = ReadingPlace.load(id)
+        quickSelected = !briefNotes.isEmpty && (stored.quick || deepNotes.isEmpty)
+        notesExpanded = stored.expanded
+        notes = quickSelected ? briefNotes:deepNotes
+        translationMap=nil
+        original = document
+        sourceChinese = Self.isChinese(original)
+        let translated = paper.translated ? openPDF(paper.translation) : nil
+        available = translated?.pageCount == paper.pages
+        let saved = stored.valid(pages:paper.pages, translated:canSwitchLanguage)
+        synced=saved.synced
+        otherPosition=saved.other
+        restoreSection(saved)
+        page = saved.page
+        anchor = (page,saved.fraction)
+        mode = saved.mode
+        rightActive=dual && saved.rightActive
+        sourceView.highlightedSelections = nil
+        second.highlightedSelections = nil
+        sourceView.highlights.detach()
+        second.highlights.detach()
+        sourceView.document = original
+        sourceView.highlights.attach(paper,translated:false)
+        second.document = mode == .original ? nil : translated
+        if second.document != nil {second.highlights.attach(paper,translated:true)}
+        if mode != .original { translationMap = paper.verifiedMap() }
+        twoPages=saved.twoPages ?? false
+        preferredWholePage=saved.preferredWholePage
+        fitPage=saved.fitPage ?? false
+        zoom = saved.zoom
+        scheduleLayout()
+        moving = false
+        remember()
+    }
+    private static func isChinese(_ doc: PDFDocument?) -> Bool {
+        guard let doc, doc.pageCount > 0 else { return false }
+        let detector = NLLanguageRecognizer()
+        // Sample the body too, since a cover or abstract may be bilingual.
+        let pages = Set([0,1,2,doc.pageCount/3,doc.pageCount/2,doc.pageCount*2/3])
+        for i in pages.sorted() where i < doc.pageCount {
+            if let text = doc.page(at:i)?.string {
+                detector.processString(String(text.prefix(2600)))
+            }
+        }
+        let language = detector.dominantLanguage
+        return language == .simplifiedChinese || language == .traditionalChinese
+    }
+    func choose() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.pdf]
+        panel.allowsMultipleSelection = true
+        if panel.runModal() == .OK { add(panel.urls, to: scope) }
+    }
+    func add(_ url: URL) { add([url], to: scope) }
+
+    func importDrop(_ urls:[URL],to destination:String,openSingle:Bool=false)->Bool {
+        let files=PaperImport.pdfs(urls)
+        guard !files.isEmpty else {
+            showNotice("请拖入 PDF 文件",details:"仅支持本地 PDF 文件。")
+            return false
+        }
+        add(files,to:destination,openSingle:openSingle,skipped:urls.count-files.count)
+        return true
+    }
+
+    func add(_ urls:[URL],to destination:String,openSingle:Bool=true,skipped:Int=0) {
+        guard !transferring, canEditLibrary(), !urls.isEmpty else {return}
+        let previous=importTask
+        let initial=current
+        let initialScope=scope
+        let initialSearch=search
+        let ticket=UUID()
+        lastImport=ticket
+        if previous==nil {importProgress="准备导入"}
+        importTask=Task { [weak self] in
+            await previous?.value
+            guard let self else {return}
+            defer {
+                if self.lastImport==ticket {self.importTask=nil;self.importProgress=nil}
+            }
+            var failures=[String](),incoming=[Paper]()
+            for (index,url) in urls.enumerated() {
+                self.importProgress="正在导入 \(index+1)/\(urls.count)"
+                do {
+                    let item=try await Task.detached(priority:.userInitiated) {
+                        try Library.importPDF(url)
+                    }.value
+                    incoming.append(item)
+                } catch { failures.append(url.lastPathComponent+" · "+error.localizedDescription) }
+            }
+            // Merge against the latest library so concurrent edits and renames survive.
+            var batch=PaperImport(papers:self.papers,organizer:self.organizer,destination:destination)
+            for item in incoming {
+                if FileManager.default.fileExists(atPath:item.original.path) {batch.insert(item)}
+                else {failures.append(item.title+" · 文件已移除")}
+            }
+            var summary=[String]()
+            let group=PaperImport.label(destination,in:self.organizer)
+            var action:ReaderNotice.Action?
+            do {
+                if batch.added>0 {
+                    try Library.save(batch.papers,to:Self.indexFile)
+                    let oldIDs=Set(self.papers.map(\.id))
+                    self.papers=batch.papers
+                    if UserDefaults.standard.bool(forKey:"chat.auto") {
+                        for p in self.papers where !oldIDs.contains(p.id) && !p.indexed {self.knowledgeAction(p)}
+                    }
+                }
+                for item in incoming {
+                    self.refreshSummary(item,record:try? MetadataStore.load(item))
+                    if item.indexed {self.indexedIDs.insert(item.id)}
+                }
+                if batch.updatedGroups {
+                    try Library.save(batch.organizer,to:Self.groupsFile)
+                    self.organizer=batch.organizer
+                }
+                if let id=batch.selected {
+                    summary.append(group)
+                    if batch.added>0 {summary.append("新增 \(batch.added) 篇")}
+                    if batch.reused>0 {summary.append("已在库中 \(batch.reused) 篇")}
+                    let unchanged=self.current==initial && self.scope==initialScope && self.search==initialSearch
+                    if unchanged && (initial==nil || (openSingle && urls.count==1)) {
+                        self.changeScope(self.matches(id,destination) ? destination:"all")
+                        self.select(id,recordVisit:false)
+                    } else if incoming.count==1 && self.current != id {
+                        action = .paper(id)
+                    }
+                }
+            } catch {failures.append(error.localizedDescription)}
+            if skipped>0 {summary.append("已跳过 \(skipped) 项")}
+            if !failures.isEmpty {summary.append("导入失败 \(failures.count) 项")}
+            self.showNotice(summary.joined(separator:" · "),action:action,details:failures.joined(separator:"\n"))
+        }
+    }
+
+    func showNotice(_ message:String,action:ReaderNotice.Action?=nil,details:String="") {
+        noticeTimer?.cancel()
+        notice=ReaderNotice(message:message,action:action,details:details)
+        noticeTimer=Task { [weak self] in
+            try? await Task.sleep(for:.seconds(details.isEmpty ? 4:8))
+            if !Task.isCancelled {self?.notice=nil}
+        }
+    }
+
+    func activateNotice(_ action:ReaderNotice.Action) {
+        notice=nil
+        switch action {
+        case .paper(let id): select(id)
+        case .article(let id,let quick):
+            guard current==id else {return}
+            if dual {switchPDF(.original)}
+            selectArticle(quick)
+        case .translation(let id):
+            if current==id {switchPDF(.chinese)}
+        case .tasks: showQueue=true
+        }
+    }
+
+    func translationReady(_ paper:Paper) {
+        if chat.focus?.document==paper.id && chat.focus?.kind=="中文选区" {chat.focus=nil;chat.message="译文已更新，请重新选择要引用的段落"}
+        guard current==paper.id else {return}
+        translationRevision &+= 1
+        if mode == .original {
+            finishDrawing([second])
+            second.highlights.detach()
+            second.document=nil
+            translationMap=nil
+            available=openPDF(paper.translation)?.pageCount == paper.pages
+        } else {
+            switchPDF(mode,reload:true)
+        }
+        if available {showNotice("中文译文已完成",action:.translation(paper.id))}
+    }
+
+    func switchPDF(_ next: ReadingMode, reload: Bool = false) {
+        guard let paper, next != mode || reload else { return }
+        if !reload && next != .original && !canSwitchLanguage { return }
+        moving = true
+        defer { moving = false }
+        sourceView.highlights.closeEditor()
+        second.highlights.closeEditor()
+        sourceView.highlights.dismiss()
+        second.highlights.dismiss()
+        if reload || (next != .original && second.document == nil) {
+            guard let translation = openPDF(paper.translation), translation.pageCount == paper.pages else {
+                error = "无法打开译文。"
+                return
+            }
+            if second.document !== translation {finishDrawing([second])}
+            if second.document != nil {second.highlights.detach()}
+            second.document = translation
+            second.highlights.attach(paper,translated:true)
+            translationMap=paper.verifiedMap()
+        }
+        // In independent comparison, keep the inactive pane's position when switching sides.
+        if !synced && next != mode {
+            if (mode == .comparison && next == .chinese) || (mode == .chinese && next == .comparison) {
+                let previous=PDFPosition(page:page,fraction:anchor.fraction)
+                if let otherPosition { page=otherPosition.page; anchor=(page,otherPosition.fraction) }
+                otherPosition=previous
+            } else if next != .comparison && mode != .comparison {
+                otherPosition=nil
+            } else if otherPosition == nil {
+                otherPosition=PDFPosition(page:page,fraction:anchor.fraction)
+            }
+        }
+        if next == .comparison && mode != next {rightActive=chinese}
+        if synced && dual && next != .comparison && (next == .chinese) != rightActive {
+            anchor.fraction=mappedFraction(anchor.fraction,page:anchor.page,reverse:rightActive)
+        }
+        if next != .comparison {rightActive=false}
+        let usingDefault = preferredWholePage == nil && (fitPage || abs(zoom-1)<0.001)
+        mode = next
+        if usingDefault {fitPage=spread}
+        if find.visible {
+            if !dual || !reload {find.scope=activePDF === second ? .chinese:.original}
+            find.search(paper)
+        } else {find.reset()}
+        remember()
+        scheduleLayout()
+    }
+
+    func showNotes(_ visible: Bool) {
+        guard !dual && complete else { return }
+        notesExpanded = visible
+        remember()
+        scheduleLayout()
+    }
+
+    func go(_ index: Int, fraction: CGFloat = 0, record: Bool = true) {
+        guard let target = pdf.document?.page(at: index) else { return }
+        moving = true
+        defer { moving = false }
+        if record { markLocation(); recordReading() }
+        anchor = (index,min(1,max(0,fraction)))
+        page = index
+        remember()
+        pdf.highlightedSelections = nil
+        if pdf.documentView?.enclosingScrollView != nil { align(pdf) }
+        else { pdf.go(to:target) }
+        if dual && synced { align(second) }
+    }
+    private func confirmRepeat(_ operation:String, paper:Paper) -> Bool {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "确定要重新\(operation)《\(paper.title)》吗？"
+        alert.informativeText = "已有\(operation)结果。重新处理全部 \(paper.pages) 页会再次调用模型，可能产生费用。成功后将替换原结果，失败时保留原结果。"
+        alert.addButton(withTitle:"取消")
+        alert.addButton(withTitle:"重新" + operation)
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+    private func signature(_ kind:JobKind, settings:Preferences) -> String {
+        var roles: [Purpose] = kind == .translation ? [.translating] : settings.vision ? [.reading,.vision] : [.reading]
+        if kind == .translation && settings.vision { roles.append(.vision) }
+        if kind != .translation && settings.ragMode != .off { roles.append(.embedding) }
+        var identity = roles.flatMap { role -> [String] in
+            let item = settings.spec(role)
+            let address = settings.connections.first { $0.id == item.connection }?.address ?? ""
+            return [item.connection.uuidString,address,item.model]
+        }
+        if kind != .translation { identity += ["study-0200-beta1",settings.parserMode.rawValue,settings.ragMode.rawValue,String(settings.reorders(quick:true)),String(settings.reorders(quick:false))] }
+        return Data(SHA256.hash(data:Data(identity.joined(separator:"\0").utf8))).base64EncodedString()
+    }
+
+    private func recoveryWork(_ job:Job) -> JobQueue.Work? {
+        guard let paper = papers.first(where:{ $0.id == job.paperID }) else { return nil }
+        let settings = prefs
+        return { [weak self] id in
+            guard let self else { return }
+            guard self.signature(job.kind,settings:settings) == job.signature else {
+                throw ReaderError("模型、服务、解析模式或解读版本已变更。请恢复原设置后重试，旧版解读任务请重新生成。")
+            }
+            try await self.process(paper,kind:job.kind,id:id,settings:settings)
+        }
+    }
+
+    func retry(_ job:Job) {
+        guard job.kind == .translation || activeStudy(job.paperID)==nil, let work = recoveryWork(job) else { return }
+        queue.retry(job.id,work:work)
+    }
+
+    private func submit(_ paper:Paper, kind:JobKind, restart:Bool) {
+        if let failed = queue.jobs.first(where:{ $0.paperID == paper.id && $0.kind == kind && !$0.active }),
+           failed.signature == signature(kind,settings:prefs), failed.restart == restart {
+            retry(failed)
+            return
+        }
+        let settings = prefs
+        queue.enqueue(paper.id,kind:kind,restart:restart,signature:signature(kind,settings:settings)) { [weak self] id in
+            try await self?.process(paper,kind:kind,id:id,settings:settings)
+        }
+    }
+
+    func activeStudy(_ id:String?) -> Job? {
+        queue.jobs.first { $0.paperID==id && $0.kind != .translation && $0.active }
+    }
+    func publish(_ result:[Note],quick:Bool,for paper:Paper) {
+        guard current==paper.id else {return}
+        let wasEmpty=notes.isEmpty
+        if quick {briefNotes=result} else {deepNotes=result}
+        if wasEmpty || quickSelected==quick {
+            notes=result
+            quickSelected=quick
+            if wasEmpty { notesExpanded=false }
+            if !notes.indices.contains(readingSection) {readingSection=0;sectionFraction=0}
+            remember()
+        }
+        showNotice((quick ? "速读":"精读")+"已完成",action:.article(paper.id,quick))
+    }
+
+    func selectArticle(_ quick:Bool,section:Int?=nil) {
+        let selected=quick ? briefNotes:deepNotes
+        guard !selected.isEmpty else { return }
+        if let section,selected.indices.contains(section) {
+            readingSection=section
+        } else if quick != quickSelected {
+            readingSection=notes.indices.contains(readingSection) ?
+                ReadingContext.destinations(notes[readingSection],in:selected).first ?? 0:0
+        }
+        sectionFraction=0
+        readingRevision += 1
+        quickSelected=quick
+        notes=selected
+        notesExpanded=true
+        remember()
+        scheduleLayout()
+    }
+    func knowledgeAction(_ paper:Paper,remove:Bool=false) {
+        guard activeStudy(paper.id)==nil else { return }
+        if remove {
+            do {
+                try FileManager.default.removeItem(at:paper.knowledge)
+                indexedIDs.remove(paper.id)
+            } catch { self.error=error.localizedDescription }
+        } else { submit(paper,kind:.knowledge,restart:paper.indexed) }
+    }
+    func analyze(_ kind:JobKind) {
+        guard kind == .quick || kind == .deep, activeStudy(current)==nil, let paper, original != nil else { return }
+        let repeatJob=kind == .quick ? !briefNotes.isEmpty : !deepNotes.isEmpty
+        if repeatJob && !confirmRepeat(kind.rawValue,paper:paper) { return }
+        submit(paper,kind:kind,restart:repeatJob)
+    }
+    func translate() {
+        guard canTranslate, let paper else { return }
+        if paper.translated && !confirmRepeat("翻译",paper:paper) { return }
+        submit(paper,kind:.translation,restart:paper.translated)
+    }
+
+    private func process(_ paper:Paper,kind:JobKind,id:UUID,settings:Preferences) async throws {
+        guard FileManager.default.fileExists(atPath:paper.original.path) else { throw ReaderError("原文文件缺失。") }
+        switch kind {
+        case .quick,.deep,.knowledge:
+            try await processStudy(paper,kind:kind,id:id,settings:settings)
+        case .translation:
+            let client = try settings.resolve(.translating)
+            queue.report(id,"准备翻译组件")
+            _ = try await Components.shared.require(.translate,paper:paper,reason:"翻译和中文排版将在独立环境中运行。")
+            let qps = settings.qps
+            let update: @Sendable (String) -> Void = { [weak self] stage in
+                Journal.write("\(paper.id.prefix(8)) 翻译 · \(stage)")
+                Task { @MainActor in self?.queue.report(id,stage) }
+            }
+            var scan = try await Scan.inspect(paper) { self.queue.report(id,"检查文字 \($0)/\(paper.pages)") }
+            let needsOCR = scan.pages.contains { $0.text.isEmpty }
+            let scanned = scan.pages.contains { $0.ocr?.isEmpty == false }
+            let cached = FileManager.default.fileExists(atPath:paper.layoutCache.path)
+            if needsOCR || (scanned && (settings.parserMode == .on || cached)) {
+                scan.pages = try await preparePages(paper,id:id,settings:settings)
+            }
+            if settings.vision, scan.pages.contains(where: { $0.ocr?.isEmpty == false }),
+               let vision = try? settings.resolve(.vision) {
+                try await ScanMath.prepare(paper,scan:scan,client:vision,id:id,report:update)
+            }
+            let translationScan = scan
+            let worker = Task.detached {
+                try Translation.run(paper,scan:translationScan,client:client,qps:qps,id:id,report:update)
+            }
+            try await withTaskCancellationHandler {
+                try await worker.value
+            } onCancel: {
+                worker.cancel()
+                Task.detached { LocalEngine.stop(id) }
+            }
+            if self.current == paper.id {
+                self.translationReady(paper)
+            }
+        }
+    }
+}
+
+struct PDFPane: NSViewRepresentable {
+    let reader: Reader
+    var right = false
+    func makeNSView(context: Context) -> PDFView { right ? reader.second : reader.sourceView }
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView:PDFView, context:Context) -> CGSize? { proposal.replacingUnspecifiedDimensions() }
+    func updateNSView(_ view: PDFView, context: Context) {}
+}
+
+
+struct NotesPane: NSViewRepresentable {
+    @ObservedObject var reader: Reader
+
+    @MainActor final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+        weak var reader: Reader?
+        var rendered: [Note] = []
+        var document = ""
+        var token = ""
+        var counterpart:[Note]=[]
+        var ready = false
+        var revision = -1
+        var studyBusy=false
+        var translated = false
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            ready = true
+            refresh(webView)
+        }
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard let reader,reader.notesVisible,reader.current==document,reader.notes==rendered,
+                  message.frameInfo.isMainFrame else {return}
+            if message.name=="reading" {
+                guard let data=message.body as? [String:Any],data["token"] as? String==token,
+                      let index=data["section"] as? Int,rendered.indices.contains(index) else {return}
+                switch data["action"] as? String {
+                case "visible": reader.recordSection(index,fraction:data["fraction"] as? Double ?? 0)
+                case "ask": reader.askAbout(index)
+                case "generateDeep":
+                    if reader.quickSelected && reader.deepNotes.isEmpty {reader.analyze(.deep)}
+                case "jump":
+                    let other=reader.quickSelected ? reader.deepNotes:reader.briefNotes
+                    guard let target=data["target"] as? Int,
+                          ReadingContext.destinations(rendered[index],in:other).contains(target) else {return}
+                    reader.selectArticle(!reader.quickSelected,section:target)
+                default: break
+                }
+                return
+            }
+            guard let data=message.body as? [Int],(3...4).contains(data.count),(1...3).contains(data[2]) else {return}
+            reader.showEvidence(data[0],part:data[1],reference:data.count == 4 ? data[3] : 0,language:data[2])
+        }
+        func refresh(_ web: WKWebView) {
+            guard ready, let reader, let paper = reader.paper else { return }
+            let other=reader.quickSelected ? reader.deepNotes:reader.briefNotes
+            let busy=reader.activeStudy(reader.current) != nil
+            if busy != studyBusy {
+                studyBusy=busy
+                web.callAsyncJavaScript("updateDeepAction(busy)",arguments:["busy":busy,"fraction":reader.sectionFraction,"section":reader.readingSection,"translated":translated],in:nil,in:.page,completionHandler:nil)
+            }
+            let sameArticle=document==paper.id && revision==reader.readingRevision && rendered==reader.notes
+            let sameLanguage=translated==reader.canSwitchLanguage
+            guard !sameArticle || !sameLanguage || counterpart != other else {return}
+            revision=reader.readingRevision
+            counterpart=other
+            token=UUID().uuidString
+            translated = reader.canSwitchLanguage
+            rendered = reader.notes
+            document = paper.id
+            let routes=rendered.map { note in
+                ReadingContext.destinations(note,in:other).map { ["index":$0,"title":other[$0].chapter] as [String:Any] }
+            }
+            let config:[String:Any]=["token":token,"quick":reader.quickSelected,"routes":routes,"offerDeep":reader.quickSelected && other.isEmpty,"busy":busy]
+            if sameArticle {
+                web.callAsyncJavaScript("updateReadingActions(config)",arguments:["config":config],in:nil,in:.page,completionHandler:nil)
+                return
+            }
+            let markup=ArticleHTML.markup(reader.notes,paper:paper,document:reader.original,translated:true)
+            let page=rendered.indices.contains(reader.readingSection) ? reader.readingSection:0
+            let args:[String:Any]=["html":markup,"id":paper.id+(reader.quickSelected ? "-q":"-d"),"page":page,"config":config]
+            web.callAsyncJavaScript("render(html,id,page,config)",arguments:args,in:nil,in:.page,completionHandler:nil)
+        }
+
+    }
+    func makeCoordinator() -> Bridge { Bridge() }
+    func makeNSView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        let bridge = context.coordinator
+        bridge.reader = reader
+        config.userContentController.add(bridge, name: "position")
+        config.userContentController.add(bridge,name:"reading")
+        let web = WKWebView(frame: .zero, configuration: config)
+        web.navigationDelegate = bridge
+        if let url = Bundle.main.url(forResource: "reader", withExtension: "html") {
+            web.loadFileURL(url, allowingReadAccessTo: url)
+        }
+        return web
+    }
+    func updateNSView(_ web: WKWebView, context: Context) { context.coordinator.refresh(web) }
+}

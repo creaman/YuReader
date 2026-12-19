@@ -1,0 +1,42 @@
+# Build products and local Swift/Xcode state
+/build/
+/.build/
+/DerivedData/
+xcuserdata/
+*.xcuserstate
+*.app/
+*.dmg
+*.dSYM/
+*.xcarchive/
+
+# macOS metadata
+.DS_Store
+._*
+
+# Local secrets and signing credentials
+.env
+.env.*
+!.env.example
+*.p12
+*.p8
+*.mobileprovision
+
+# Python tooling and test caches
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+/Ref/
+
+# Local test inputs, credentials and wheel caches
+*.whl
+*.part
+*.key
+*.pem
+*.pfx
+*.log
+/Settings/
+/Papers/
+/Engines/
+/Wheels/

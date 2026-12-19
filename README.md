@@ -1,0 +1,33 @@
+# 柚读 YuReader
+
+[GitHub Issues](https://github.com/creaman/YuReader/issues) · [English](README.en.md) · [使用指南](Docs/GUIDE.md) · [构建](Docs/BUILD.md) · [隐私](Docs/PRIVACY.md) · [第三方许可](Docs/THIRD_PARTY.md)
+
+一款面向 Apple Silicon Mac 的论文阅读器。先看论文在解决什么问题，再对照译文读原文。遇到存疑的结论，可以从解读或对话中的引用回到 PDF。
+
+![柚读原中对照，自制双语示例](Docs/images/reading.png)
+
+## 开始阅读
+
+1. 将 PDF 拖进论文库。用 ⌘K 换论文，⌘F 查找文内文字。选中文字即可高亮或添加备注。阅读和批注可离线使用。
+2. 需要 AI 时，按 ⌘, 打开设置。在「模型服务」填写自己的服务地址和密钥，在「模型分配」选择、测试并保存所需模型。服务商可能按用量收费。
+3. 在「解读」中选择速读或精读。选中一段原文向 SideChat 提问，点击引用核对出处。要限制检索范围，请选「仅当前论文」。
+4. 需要译文时点击「翻译」，按提示安装组件。完成后切换中文或原中对照。扫描件可按需安装高级文档解析。
+
+开启在线功能可能将论文内容、图片、问题或上下文发送到选定服务。敏感文档请先核对服务条款和自动建库设置。译文与回答可能遗漏条件，公式、数值和引用请回看原文。
+
+## 构建候选版
+
+1.0.0 RC 4 仅用于测试。要求 macOS 14 或更高版本、Apple Silicon 和 Xcode 命令行工具。在源码根目录运行以下命令。
+
+```sh
+./build.sh --app
+open build/1.0.0/YuReader.app
+```
+
+首次构建会下载并校验私有运行时归档。无需安装系统 Python 或 Docker。操作真实论文库前请先从设置备份，备份不含 API 密钥。
+
+## 项目
+
+[变更记录](CHANGELOG.md) · [提交问题或贡献](CONTRIBUTING.md) · [安全反馈](SECURITY.md) · [验收](Docs/TESTING.md)
+
+自有代码和图标归 Hangzhou Xueyou Technology Co., Ltd. 所有，作者为 Creaman Xu，使用 [AGPL-3.0-only](LICENSE) 发布。第三方依赖、字体及模型分别适用其自身条款。[发行检查](Docs/DISTRIBUTION.md)列出了公开前的签核事项。
