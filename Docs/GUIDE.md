@@ -163,4 +163,4 @@
 
 ## 源码与许可
 
-自有代码与图标采用 [AGPL-3.0-only](../LICENSE)。当前为内部测试候选版，公开前须完成权属与第三方审查。第三方代码、模型和字体按各自条款处理。请勿向仓库提交论文、密钥、日志或本机配置。
+自有代码与图标采用 [AGPL-3.0-only](../LICENSE)。[隐私请求](mailto:privacy@xueqiusoft.com)与[问题反馈](https://github.com/creaman/YuReader/issues)请分别提交。第三方代码、模型和字体按各自条款处理。请勿向仓库提交论文、密钥、日志或本机配置。

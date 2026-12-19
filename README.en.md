@@ -1,5 +1,9 @@
 # YuReader · 柚读
 
+**1.0.0 · Build 99**　 Apple Silicon · macOS 14+ · AGPL-3.0-only
+
+[Source build](Docs/BUILD.md) · [Releases](https://github.com/creaman/YuReader/releases) · No installer has been published for this build.
+
 [GitHub Issues](https://github.com/creaman/YuReader/issues) · [中文](README.md) · [User guide](Docs/GUIDE.md) · [Build](Docs/BUILD.md) · [Privacy](Docs/PRIVACY.md) · [Third-party notices](Docs/THIRD_PARTY.md)
 
 A native macOS paper reader for Apple Silicon. Skim a paper, read the Chinese translation beside the original, then follow citations back to the PDF. The interface and detailed guides are in Chinese.
@@ -17,7 +21,7 @@ Online services may receive text, images, questions and context. Check automatic
 
 ## Build the test app
 
-1.0.0 RC 4 requires macOS 14 or later on Apple Silicon and Xcode Command Line Tools. From the source root run
+Building YuReader requires macOS 14 or later on Apple Silicon and Xcode Command Line Tools. From the source root run
 
 ```sh
 ./build.sh --app
@@ -30,4 +34,7 @@ The first build fetches a checksum-verified private runtime archive. No system P
 
 [Changes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Acceptance criteria](Docs/TESTING.md)
 
-YuReader's own code and icon are copyright Hangzhou Xueyou Technology Co., Ltd., authored by Creaman Xu, and released under [AGPL-3.0-only](LICENSE). Third-party packages, fonts and weights have their own terms. See the [distribution checklist](Docs/DISTRIBUTION.md).
+YuReader's own code, icon, documentation, website and original screenshots are copyright Hangzhou Xueyou Technology Co., Ltd., authored by Creaman Xu, and released under [AGPL-3.0-only](LICENSE). Third-party packages, fonts and weights have their own terms. See the [distribution checklist](Docs/DISTRIBUTION.md).
+
+
+Privacy requests · [privacy@xueqiusoft.com](mailto:privacy@xueqiusoft.com)

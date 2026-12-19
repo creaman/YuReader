@@ -2,7 +2,7 @@
 
 ## 发行范围
 
-本轮核查以当前锁文件和实测缓存为准。建议先准备仅自有源码的仓库，暂缓第三方制品镜像和正式安装包。以下事项按交付物分别处理。
+本轮核查以当前锁文件和实测缓存为准。源码已公开。首发不代发按需组件、字体和模型，不提供模型代理。以下事项按交付物分别处理。
 
 | 交付物 | 上线前应完成 |
 | --- | --- |
@@ -38,8 +38,13 @@
 ## 首发处理
 
 - Build 98 的 Resources 中含 Runtime.tgz、适配器和锁清单。未见 OpenCV、PyAV、模型权重或翻译字体随包交付。用户端安装使用清华镜像或 Python 官方文件服务，资源另行获取。正式签名后须复核实际清单。
-- 补充声明由 14 份校验过摘要的构建依赖归档提取，涵盖 OpenSSL、libffi、Tcl/Tk、Itcl、Thread 等。见 [RuntimeLicenses.txt](../Resources/RuntimeLicenses.txt)。这是后续构建输入，不追溯改变已编译的 Build 98。构建依赖集合可能含备选库，最终链接及额外通知义务仍须复核。
+- 补充声明由 14 份校验过摘要的构建依赖归档提取，涵盖 OpenSSL、libffi、Tcl/Tk、Itcl、Thread 等。见 [RuntimeLicenses.txt](../Resources/RuntimeLicenses.txt)。Build 99 由 Tools/notices.sh 将补充声明写入 ThirdParty.txt。构建依赖集合可能含备选库，最终链接及额外通知义务仍须复核。
 - [FFmpeg 许可说明](https://ffmpeg.org/doxygen/trunk/md_LICENSE.html)所列组合风险优先针对相关二进制的再分发。不得把内部资料包当作已获许可的离线安装包。用户直取时应另查适配器是否构成组合、是否实际代发及相关功能是否有使用限制。
 - 字体随应用分发、用户下载、输出 PDF 嵌入和字体单独再分发分别核查。[OFL FAQ](https://openfontlicense.org/ofl-faq/)及 [NAVER 说明](https://help.naver.com/service/30048/contents/25663?lang=ko&osType=COMMONOS)供比对。若只有个别资源缺少用途授权，先隔离受影响的资源，不要求整套依赖重构。
 
 发行决定和责任分工统一见[签核表](DISTRIBUTION.md)。
+
+
+## Build 99 资源分类
+
+资源索引的 license_review 记录来源证据和首发范围。按需直取不代表发行方取得镜像授权。146 份 CMap 转换文件、分词表和 16 份解析资源不纳入应用归档。上游模型卡、转换权重和第三方词表按具体文件保留核查边界。33 份字体有 OFL 相关信息。NAVER 允许个人和企业使用 MaruBuri，禁止单独有偿出售字体，仍需按实际字体版本核对 PDF 嵌入、子集化与声明。重新分发前须重做相应审查。

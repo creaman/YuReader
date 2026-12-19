@@ -23,7 +23,7 @@
 
 ### 正式发布
 
-发布前完成[开源发行检查](DISTRIBUTION.md)。带 YuReaderChannel 的测试构建会在签名和公证前退出。仅在获准正式发布后移除该字段并递增构建号。提交审查通过的源码，给同一提交打上与版本号一致的 vX.Y.Z 标签。在干净检出中运行 bash Tools/release-check.sh，核对清单后再执行正式构建。
+发布前完成[开源发行检查](DISTRIBUTION.md)。带 YuReaderChannel 的测试构建会在签名和公证前退出。冻结正式源码时移除该字段并递增构建号。仅在获准发布安装包后创建正式标签并启动签名。提交审查通过的源码，给同一提交打上与版本号一致的 vX.Y.Z 标签。在干净检出中运行 bash Tools/release-check.sh，核对清单后再执行正式构建。
 
 仅内置 python3.12 通过 Tools/Python.entitlements 允许载入不同签名的第三方原生扩展，供翻译和 MinerU 使用。此例外允许解释器加载未签名库，因此仅使用可信组件来源。主应用和其他二进制文件保留库验证。
 
@@ -42,7 +42,7 @@ Tools/package-dmg.sh 将已签名的应用和指向 /Applications 的快捷方�
 
 首次提交开始后，失败时终端显示保留的暂存目录。分别查看 app-submit.json 和 dmg-submit.json 获取提交 ID，公证被拒时查看对应的 app-notary-log.json 或 dmg-notary-log.json。不要分发暂存目录。可运行 bash Tests/release.sh 离线演练两次公证的拒绝和成功路径。模拟演练不会签名、联网或生成真实镜像。
 
-每次分发前递增 Info.plist 中的 CFBundleVersion。测试渠道写入 YuReaderChannel，例如 Beta 1。正式版删除该字段。测试包与正式包不得共用构建号。
+每次分发前递增 Info.plist 中的 CFBundleVersion。测试渠道写入 YuReaderChannel，例如 Beta 1。正式版删除该字段。开发编译使用临时签名，不对外分发。测试渠道与正式渠道不得共用构建号。
 
 ```sh
 ID="替换为提交 ID"

@@ -9,7 +9,8 @@ sed -n '/^# Retain diagnostics/,$p' build.sh |sed 's@/usr/bin/codesign@codesign@
 grep -q 'notarize app' "$work/flow"
 mkdir "$work/candidate"
 cp Info.plist "$work/candidate/"
-plutil -replace YuReaderChannel -string "Test" "$work/candidate/Info.plist"
+plutil -remove YuReaderChannel "$work/candidate/Info.plist" 2>/dev/null || true
+plutil -insert YuReaderChannel -string "Test" "$work/candidate/Info.plist"
 # Only exercise the channel check, with no signing commands in the fixture.
 awk '/^    # Verify the source/ {found=1;exit} {print} END {if (!found) exit 1}' build.sh > "$work/candidate/guard.sh"
 echo 'fi' >> "$work/candidate/guard.sh"

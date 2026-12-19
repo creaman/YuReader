@@ -75,3 +75,5 @@ html{scroll-behavior:auto}.bar{transition:none}
 @media(prefers-reduced-transparency:reduce){
 nav,article,.preview,.tag{background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none}
 }
+
+.legal table{border-collapse:collapse;width:100%;text-align:left}.legal th,.legal td{padding:10px 8px;border-bottom:1px solid #8884;vertical-align:top}.legal th:first-child{width:32%}.end .pill{display:inline-block;margin:10px 0}.end p{overflow-wrap:anywhere}

@@ -1,5 +1,9 @@
 # 柚读 YuReader
 
+**1.0.0 · Build 99**　 Apple Silicon · macOS 14+ · AGPL-3.0-only
+
+[从源码构建](Docs/BUILD.md) · [查看发行版本](https://github.com/creaman/YuReader/releases) · 当前仅提供源码，安装包尚未发布。
+
 [GitHub Issues](https://github.com/creaman/YuReader/issues) · [English](README.en.md) · [使用指南](Docs/GUIDE.md) · [构建](Docs/BUILD.md) · [隐私](Docs/PRIVACY.md) · [第三方许可](Docs/THIRD_PARTY.md)
 
 一款面向 Apple Silicon Mac 的论文阅读器。先看论文在解决什么问题，再对照译文读原文。遇到存疑的结论，可以从解读或对话中的引用回到 PDF。
@@ -15,9 +19,9 @@
 
 开启在线功能可能将论文内容、图片、问题或上下文发送到选定服务。敏感文档请先核对服务条款和自动建库设置。译文与回答可能遗漏条件，公式、数值和引用请回看原文。
 
-## 构建候选版
+## 从源码构建
 
-1.0.0 RC 4 仅用于测试。要求 macOS 14 或更高版本、Apple Silicon 和 Xcode 命令行工具。在源码根目录运行以下命令。
+要求 macOS 14 或更高版本、Apple Silicon 和 Xcode 命令行工具。在源码根目录运行以下命令。
 
 ```sh
 ./build.sh --app
@@ -30,4 +34,7 @@ open build/1.0.0/YuReader.app
 
 [变更记录](CHANGELOG.md) · [提交问题或贡献](CONTRIBUTING.md) · [安全反馈](SECURITY.md) · [验收](Docs/TESTING.md)
 
-自有代码和图标归 Hangzhou Xueyou Technology Co., Ltd. 所有，作者为 Creaman Xu，使用 [AGPL-3.0-only](LICENSE) 发布。第三方依赖、字体及模型分别适用其自身条款。[发行检查](Docs/DISTRIBUTION.md)列出了公开前的签核事项。
+自有代码、图标、文档、网站和自制截图归 Hangzhou Xueyou Technology Co., Ltd. 所有，作者为 Creaman Xu，使用 [AGPL-3.0-only](LICENSE) 发布。第三方依赖、字体及模型分别适用其自身条款。[发行检查](Docs/DISTRIBUTION.md)列出了公开前的签核事项。
+
+
+隐私请求 · [privacy@xueqiusoft.com](mailto:privacy@xueqiusoft.com)
