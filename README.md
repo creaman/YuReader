@@ -2,11 +2,13 @@
 
 **1.0.0 · Build 99**　 Apple Silicon · macOS 14+ · AGPL-3.0-only
 
-[从源码构建](Docs/BUILD.md) · [查看发行版本](https://github.com/creaman/YuReader/releases) · 当前仅提供源码，安装包尚未发布。
-
-[GitHub Issues](https://github.com/creaman/YuReader/issues) · [English](README.en.md) · [使用指南](Docs/GUIDE.md) · [构建](Docs/BUILD.md) · [隐私](Docs/PRIVACY.md) · [第三方许可](Docs/THIRD_PARTY.md)
+[官网](https://yureader.xueqiusoft.com/) · [English](README.en.md) · [使用指南](Docs/GUIDE.md) · [构建](Docs/BUILD.md) · [隐私](Docs/PRIVACY.md) · [第三方许可](Docs/THIRD_PARTY.md)
 
 一款面向 Apple Silicon Mac 的论文阅读器。先看论文在解决什么问题，再对照译文读原文。遇到存疑的结论，可以从解读或对话中的引用回到 PDF。
+
+## 获取柚读
+
+Build 99 目前提供源码，可按下方步骤在 Mac 上自行构建。正式安装包和 SHA-256 校验值将通过 [GitHub Releases](https://github.com/creaman/YuReader/releases) 提供。届时请选择 .dmg 文件，标有 Source code 的压缩包仅包含源码。
 
 ![柚读原中对照，自制双语示例](Docs/images/reading.png)
 
@@ -21,20 +23,21 @@
 
 ## 从源码构建
 
-要求 macOS 14 或更高版本、Apple Silicon 和 Xcode 命令行工具。在源码根目录运行以下命令。
+要求 macOS 14 或更高版本、Apple Silicon 和 Xcode 命令行工具。已有源码时，在项目根目录从第三行开始执行。
 
 ```sh
+git clone https://github.com/creaman/YuReader.git
+cd YuReader
 ./build.sh --app
 open build/1.0.0/YuReader.app
 ```
 
-首次构建会下载并校验私有运行时归档。无需安装系统 Python 或 Docker。操作真实论文库前请先从设置备份，备份不含 API 密钥。
+本地构建使用临时签名。首次构建会下载并校验私有运行时归档。无需安装系统 Python 或 Docker。操作真实论文库前请先从设置备份，备份不含 API 密钥。
 
 ## 项目
 
-[变更记录](CHANGELOG.md) · [提交问题或贡献](CONTRIBUTING.md) · [安全反馈](SECURITY.md) · [验收](Docs/TESTING.md)
+[问题反馈](https://github.com/creaman/YuReader/issues) · [变更记录](CHANGELOG.md) · [提交问题或贡献](CONTRIBUTING.md) · [安全反馈](SECURITY.md) · [验收](Docs/TESTING.md)
 
-自有代码、图标、文档、网站和自制截图归 Hangzhou Xueyou Technology Co., Ltd. 所有，作者为 Creaman Xu，使用 [AGPL-3.0-only](LICENSE) 发布。第三方依赖、字体及模型分别适用其自身条款。[发行检查](Docs/DISTRIBUTION.md)列出了公开前的签核事项。
-
+自有代码、图标、文档、网站和自制截图归 Hangzhou Xueyou Technology Co., Ltd. 所有，作者为 Creaman Xu，使用 [AGPL-3.0-only](LICENSE) 发布。第三方依赖、字体及模型分别适用其自身条款。[发行检查](Docs/DISTRIBUTION.md)列出了正式分发前的检查项。
 
 隐私请求 · [privacy@xueqiusoft.com](mailto:privacy@xueqiusoft.com)

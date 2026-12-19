@@ -86,7 +86,7 @@ struct HelpCommands: Commands {
 }
 
 private struct ProjectLinks: View {
-    private let homepage = URL(string:"https://github.com/creaman/YuReader")!
+    private let homepage = URL(string:"https://yureader.xueqiusoft.com/")!
 
     var body:some View {
         Group {
