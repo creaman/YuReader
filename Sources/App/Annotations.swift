@@ -43,6 +43,9 @@ import PDFKit
 }
 
 @MainActor final class AnnotationEditor:NSViewController,NSTextViewDelegate,NSPopoverDelegate {
+    // Keep text editing local to the popover, separate from PDF annotation history.
+    private let textHistory = UndoManager()
+    func undoManager(for view: NSTextView) -> UndoManager? { textHistory }
     let input=NSTextView()
     private let status=NSTextField(labelWithString:"自动保存")
     private let entry:TextHighlight

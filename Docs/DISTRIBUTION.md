@@ -54,7 +54,7 @@
 
 1. 记录版本、代码状态、包内容、依赖和资源摘要、许可结论与责任人、隐私政策版本和评审日期。存在未解决的发行阻断项时保留测试渠道。
 2. 通过[产品验收](TESTING.md)后，取得正式发布授权，使用独立构建号。保留上一个可用安装包与恢复说明。
-3. 按[构建指南](BUILD.md)执行，核查 [Apple 公证](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)、票据、Gatekeeper、安装布局、哈希与干净账户首启。分别验证无组件阅读、组件加载、退出重开、卸载及保留论文选项。
+3. 按[构建指南](BUILD.md)执行，核查 [Apple 公证](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)、票据、Gatekeeper、安装布局、哈希与干净账户首启。分别验证无组件阅读、组件加载、退出重开、访达移除应用后保留论文库及单独清除全部应用数据。
 4. 签名后资源、依赖或隐私行为发生变化时，重新评估受影响的门槛。未完成实测的项目保持待验证状态。
 
 ## 发行渠道与签核

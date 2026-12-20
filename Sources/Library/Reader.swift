@@ -77,6 +77,21 @@ import CryptoKit
         remember()
         scheduleLayout()
     }
+    @Published var modelSettingsPage: ModelSettings.Page?
+
+    func needsSetup(_ role:Purpose) -> Bool {
+        let spec = prefs.spec(role)
+        guard let service = prefs.connection(spec.connection), service.sealedKey != nil,
+              (try? service.endpoint()) != nil else {
+            modelSettingsPage = .services
+            return true
+        }
+        if spec.model.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
+            modelSettingsPage = .roles
+            return true
+        }
+        return false
+    }
     @Published var error: String?
     let queue = JobQueue(file: Library.tasks)
     @Published var showQueue = false
@@ -486,8 +501,8 @@ import CryptoKit
                     try Library.save(batch.papers,to:Self.indexFile)
                     let oldIDs=Set(self.papers.map(\.id))
                     self.papers=batch.papers
-                    if UserDefaults.standard.bool(forKey:"chat.auto") {
-                        for p in self.papers where !oldIDs.contains(p.id) && !p.indexed {self.knowledgeAction(p)}
+                    if destination != "knowledge" && UserDefaults.standard.bool(forKey:"chat.auto") {
+                        for p in self.papers where !oldIDs.contains(p.id) && !p.indexed {self.enqueueIndexIfNeeded(p,automatic:true)}
                     }
                 }
                 for item in incoming {
@@ -500,11 +515,24 @@ import CryptoKit
                 }
                 if let id=batch.selected {
                     summary.append(group)
+                    if destination == "knowledge" {
+                        let ids = Set(incoming.map(\.id))
+                        let candidates = self.papers.filter { ids.contains($0.id) && !$0.indexed }
+                        var queued = 0
+                        for paper in candidates {
+                            if self.enqueueIndexIfNeeded(paper) { queued += 1 }
+                        }
+                        if queued == 0 && !candidates.isEmpty {
+                            summary.append(self.modelSettingsPage == nil ? "论文正在处理" : "请先配置向量模型，再加入知识库")
+                        }
+                        if queued > 0 { summary.append("正在建立索引 \(queued) 篇") }
+                        if candidates.isEmpty { summary.append("已建立索引") }
+                    }
                     if batch.added>0 {summary.append("新增 \(batch.added) 篇")}
                     if batch.reused>0 {summary.append("已在库中 \(batch.reused) 篇")}
                     let unchanged=self.current==initial && self.scope==initialScope && self.search==initialSearch
                     if unchanged && (initial==nil || (openSingle && urls.count==1)) {
-                        self.changeScope(self.matches(id,destination) ? destination:"all")
+                        self.changeScope((destination == "knowledge" && self.activeStudy(id) != nil) || self.matches(id,destination) ? destination:"all")
                         self.select(id,recordVisit:false)
                     } else if incoming.count==1 && self.current != id {
                         action = .paper(id)
@@ -625,13 +653,9 @@ import CryptoKit
         if dual && synced { align(second) }
     }
     private func confirmRepeat(_ operation:String, paper:Paper) -> Bool {
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = "确定要重新\(operation)《\(paper.title)》吗？"
-        alert.informativeText = "已有\(operation)结果。重新处理全部 \(paper.pages) 页会再次调用模型，可能产生费用。成功后将替换原结果，失败时保留原结果。"
-        alert.addButton(withTitle:"取消")
-        alert.addButton(withTitle:"重新" + operation)
-        return alert.runModal() == .alertSecondButtonReturn
+        return AppDialog.confirm("确定要重新\(operation)《\(paper.title)》吗？",
+            "已有\(operation)结果。重新处理全部 \(paper.pages) 页会再次调用模型，可能产生费用。成功后将替换原结果，失败时保留原结果。",
+            action:"重新" + operation, destructive:false)
     }
     private func signature(_ kind:JobKind, settings:Preferences) -> String {
         var roles: [Purpose] = kind == .translation ? [.translating] : settings.vision ? [.reading,.vision] : [.reading]
@@ -640,7 +664,7 @@ import CryptoKit
         var identity = roles.flatMap { role -> [String] in
             let item = settings.spec(role)
             let address = settings.connections.first { $0.id == item.connection }?.address ?? ""
-            return [item.connection.uuidString,address,item.model]
+            return [item.connection.uuidString,address,item.model,settings.connection(item.connection)?.provider.rawValue ?? ""]
         }
         if kind != .translation { identity += ["study-0200-beta1",settings.parserMode.rawValue,settings.ragMode.rawValue,String(settings.reorders(quick:true)),String(settings.reorders(quick:false))] }
         return Data(SHA256.hash(data:Data(identity.joined(separator:"\0").utf8))).base64EncodedString()
@@ -709,23 +733,37 @@ import CryptoKit
         remember()
         scheduleLayout()
     }
+    @discardableResult
+    func enqueueIndexIfNeeded(_ paper:Paper, automatic:Bool=false, refresh:Bool=false) -> Bool {
+        guard activeStudy(paper.id) == nil, refresh || !paper.indexed else { return false }
+        if !automatic && prefs.ragMode == .on && needsSetup(.embedding) { return false }
+        submit(paper,kind:.knowledge,restart:refresh)
+        return true
+    }
+
     func knowledgeAction(_ paper:Paper,remove:Bool=false) {
+        guard remove else {
+            enqueueIndexIfNeeded(paper,refresh:paper.indexed)
+            return
+        }
         guard activeStudy(paper.id)==nil else { return }
-        if remove {
-            do {
-                try FileManager.default.removeItem(at:paper.knowledge)
-                indexedIDs.remove(paper.id)
-            } catch { self.error=error.localizedDescription }
-        } else { submit(paper,kind:.knowledge,restart:paper.indexed) }
+        do {
+            try FileManager.default.removeItem(at:paper.knowledge)
+            indexedIDs.remove(paper.id)
+        } catch { self.error=error.localizedDescription }
     }
     func analyze(_ kind:JobKind) {
         guard kind == .quick || kind == .deep, activeStudy(current)==nil, let paper, original != nil else { return }
+        guard !needsSetup(.reading),
+              !prefs.vision || !needsSetup(.vision),
+              prefs.ragMode != .on || !needsSetup(.embedding) else { return }
         let repeatJob=kind == .quick ? !briefNotes.isEmpty : !deepNotes.isEmpty
         if repeatJob && !confirmRepeat(kind.rawValue,paper:paper) { return }
         submit(paper,kind:kind,restart:repeatJob)
     }
     func translate() {
         guard canTranslate, let paper else { return }
+        guard !needsSetup(.translating) else {return}
         if paper.translated && !confirmRepeat("翻译",paper:paper) { return }
         submit(paper,kind:.translation,restart:paper.translated)
     }

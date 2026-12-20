@@ -31,7 +31,7 @@ enum Translation {
             inputFile.path,"--openai","--openai-base-url",client.base.absoluteString,
             "--openai-model",client.model,"--lang-out","zh","--no-dual","--output",work.path,
             "--qps",String(qps),"--openai-timeout","90"
-        ],key:client.key,report:report)
+        ],key:client.key,provider:client.provider,report:report)
         try publish(finished,paper:paper)
     }
 

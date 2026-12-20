@@ -1,18 +1,13 @@
 import SwiftUI
 
 private final class PanelState:ObservableObject {
-    @Published var clearing=false
-    @Published var renaming=false
-    @Published var removing=false
     @Published var choosing=false
     @Published var search=""
-    @Published var title=""
 }
 
 struct ChatSettings:View {
     @EnvironmentObject var reader:Reader
     @ObservedObject var chat:ChatSession
-    @StateObject private var ui=PanelState()
     @AppStorage("chat.range") var range=ChatRange.current.rawValue
     @AppStorage("chat.rank") var rank=EngineMode.auto.rawValue
     @AppStorage("chat.detail") var detail="标准"
@@ -26,13 +21,13 @@ struct ChatSettings:View {
             Text("开启向量检索后，建立索引会向服务发送论文分块。").font(.caption).foregroundStyle(.secondary)
         }
         Section("问答") {
-            Picker("默认范围",selection:$range) {
+            SettingsChoice(title:"默认范围",value:range,selection:$range) {
                 ForEach(ChatRange.allCases.filter{$0 != .compare},id:\.self){Text($0.rawValue).tag($0.rawValue)}
             }
-            Picker("语义重排",selection:$rank) {
+            SettingsChoice(title:"语义重排",value:rank,selection:$rank) {
                 ForEach(EngineMode.allCases,id:\.self){Text($0.rawValue).tag($0.rawValue)}
             }
-            Picker("回答详略",selection:$detail) {
+            SettingsChoice(title:"回答详略",value:detail,selection:$detail) {
                 ForEach(["简短","标准","详细"],id:\.self){Text($0)}
             }
             Toggle("允许 Crossref 学术搜索",isOn:$web)
@@ -41,10 +36,11 @@ struct ChatSettings:View {
         }
         Section("会话") {
             Toggle("在本机保存新对话",isOn:$keep)
-            Button("清除全部会话…",role:.destructive){ui.clearing=true}.disabled(chat.busy)
-                .confirmationDialog("永久清除所有会话？",isPresented:$ui.clearing) {
-                    Button("清除",role:.destructive){chat.erase()}
+            Button("清除全部会话…",role:.destructive) {
+                if AppDialog.confirm("清除全部会话？", "本机保存的所有问答记录将永久删除。", action:"清除全部") {
+                    chat.erase()
                 }
+            }.disabled(chat.busy)
         }
     }
 }
@@ -70,21 +66,27 @@ struct ChatPanel:View {
                 .overlay {titleBar.padding(.vertical,-8)}
                 .help("拖动以移动，双击恢复默认位置")
             Menu {
-                Button("重命名…"){ui.title=chat.thread.title;ui.renaming=true}.disabled(chat.thread.turns.isEmpty)
-                Button("删除会话…",role:.destructive){ui.removing=true}
+                Button("重命名…") {
+                    let thread = chat.thread
+                    if let title = AppDialog.input("重命名会话", placeholder:"会话标题", initial:thread.title),
+                       chat.thread.id == thread.id {
+                        chat.thread.title = title
+                        chat.save()
+                    }
+                }.disabled(chat.thread.turns.isEmpty)
+                Button("删除会话…",role:.destructive) {
+                    let thread = chat.thread
+                    if AppDialog.confirm("删除会话「\(thread.title)」？", "此会话的问答记录将永久删除。", action:"删除") {
+                        chat.erase(thread.id)
+                    }
+                }
                 Divider()
                 ForEach(chat.history){ item in Button(item.title){chat.change(item)} }
             } label:{Image(systemName:"clock.arrow.circlepath")}.menuStyle(.borderlessButton).fixedSize().disabled(chat.busy).help("会话历史")
             Button {chat.change(Conversation(range:chat.thread.range,ids:chat.thread.ids))} label:{Image(systemName:"plus")}.disabled(chat.busy).help("新建会话")
             Button {reader.asking=false} label:{Image(systemName:"xmark")}.help("关闭问答").keyboardShortcut(.cancelAction)
         }.buttonStyle(.borderless).padding(12)
-        .alert("重命名会话",isPresented:$ui.renaming) {
-            TextField("标题",text:$ui.title)
-            Button("保存"){chat.thread.title=ui.title;chat.save()}.disabled(ui.title.isEmpty)
-            Button("取消",role:.cancel){}
-        }.confirmationDialog("删除此会话？",isPresented:$ui.removing) {
-            Button("删除",role:.destructive){chat.erase(chat.thread.id)}
-        }
+
     }
 
     private var picker:some View {

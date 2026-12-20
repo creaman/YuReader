@@ -34,13 +34,32 @@
             let aboutIndex = appMenu.indexOfItem(withTitle:"关于柚读")
             precondition(aboutIndex >= 0)
             appMenu.performActionForItem(at:aboutIndex)
-            await pause(600)
-            guard let about=NSApp.windows.first(where:{$0.title=="关于柚读" && $0.isVisible}) else {fatalError("missing About window")}
-            precondition(about.frame.width >= 310)
+            @MainActor func settingsWindow() -> NSWindow? {
+                NSApp.windows.first { $0 !== main && $0.isVisible && $0.contentLayoutRect.size == CGSize(width:780,height:610) }
+            }
+            for _ in 0..<80 where settingsWindow() == nil || UpdateChecker.shared.showAbout {await pause(50)}
+            guard let about=settingsWindow(), !UpdateChecker.shared.showAbout else {fatalError("missing Settings → About")}
             about.performClose(nil)
             main.makeKeyAndOrderFront(nil)
             await pause(350)
-            print("PASS native About window")
+            print("PASS About in Settings")
+            precondition(r.prefs.connections.isEmpty)
+            for action in ["translate","quick","deep","chat"] {
+                switch action {
+                case "translate": r.translate()
+                case "quick": r.analyze(.quick)
+                case "deep": r.analyze(.deep)
+                default: r.toggleChat()
+                }
+                for _ in 0..<60 where settingsWindow() == nil || r.modelSettingsPage != nil { await pause(50) }
+                guard let config=settingsWindow(), r.modelSettingsPage == nil, main.attachedSheet == nil else { fatalError("missing settings "+action) }
+                config.performClose(nil)
+                main.makeKeyAndOrderFront(nil)
+                await pause(300)
+                print("PASS unconfigured "+action)
+            }
+            r.prefs.addService(.openAI)
+            r.prefs.connections[0].sealedKey = Data([1])
             guard let menu=NSApp.mainMenu?.items.compactMap({$0.submenu}).first(where:{$0.indexOfItem(withTitle:"隐私与数据安全")>=0}) else {fatalError("missing help menu")}
             menu.update()
             menu.performActionForItem(at:menu.indexOfItem(withTitle:"柚读使用帮助"))
@@ -214,7 +233,7 @@
             await pause(300)
             print("PASS fit click, drag, hold, cancel, menu, shortcut, comparison")
             @MainActor func field(_ v:NSView)->NSSearchField? {
-                if let f=v as? NSSearchField,f.placeholderString?.hasPrefix("搜索")==true {return f}
+                if let f=v as? NSSearchField,f.placeholderString?.hasPrefix("搜索")==true,f.placeholderString != "搜索论文…" {return f}
                 for sub in v.subviews {if let f=field(sub){return f}}
                 return nil
             }

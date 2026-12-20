@@ -21,16 +21,11 @@ extension Reader {
             error = "请先在任务列表中停止这篇论文的任务，或等待完成。"
             return
         }
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = "从论文库删除《\(paper.title)》？"
-        alert.informativeText = "应用内的 PDF 副本、译文、解读和批注将移到废纸篓，并移除收藏和分组记录。最初导入的文件不受影响。"
-        alert.addButton(withTitle:"取消")
         let clear=NSButton(checkboxWithTitle:"同时删除涉及这篇论文的问答记录",target:nil,action:nil)
         clear.sizeToFit()
-        alert.accessoryView=clear
-        alert.addButton(withTitle:"移到废纸篓").hasDestructiveAction = true
-        guard alert.runModal() == .alertSecondButtonReturn, !queue.hasWork(paper.id),
+        guard AppDialog.confirm("从论文库删除《\(paper.title)》？",
+            "应用内的 PDF 副本、译文、解读和批注将移到废纸篓，并移除收藏和分组记录。最初导入的文件不受影响。",
+            action:"移到废纸篓", accessory:clear), !queue.hasWork(paper.id),
               paper.id.range(of:"^[0-9a-f]{64}$",options:.regularExpression) != nil else { return }
         tryRemoving(paper,clearChat:clear.state == .on)
     }
@@ -105,38 +100,55 @@ extension Reader {
         }
     }
     func editShelf(_ shelf:Shelf? = nil, paper:String? = nil) {
-        let alert = NSAlert()
-        alert.messageText = shelf == nil ? "新建分组" : "重命名分组"
-        let field = NSTextField(frame:NSRect(x:0,y:0,width:300,height:26))
-        field.stringValue = shelf?.name ?? ""
-        field.placeholderString = "例如  多智能体协作"
-        alert.accessoryView = field
-        alert.addButton(withTitle:"保存")
-        alert.addButton(withTitle:"取消")
-        alert.window.initialFirstResponder = field
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        let name = field.stringValue.trimmingCharacters(in:.whitespacesAndNewlines)
-        guard !name.isEmpty, !organizer.groups.contains(where: { $0.id != shelf?.id && $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }) else {
-            error = "分组名称不能为空或重复。"
-            return
-        }
-        var group = shelf ?? Shelf(name:name)
-        group.name = name
-        if let paper { group.members.insert(paper) }
+        let title = shelf == nil ? "新建分组" : "重命名分组"
+        let detail = paper == nil ? "" : "创建后将所选论文加入此分组。"
+        guard let name = AppDialog.input(title, detail:detail, placeholder:"分组名称",
+                                         initial:shelf?.name ?? "", action:shelf == nil ? "创建" : "保存",
+                                         validate:{ [self] value in
+            let duplicate = organizer.groups.contains {
+                $0.id != shelf?.id && $0.name.localizedCaseInsensitiveCompare(value) == .orderedSame
+            }
+            return duplicate ? "已有同名分组，请换一个名称。" : nil
+        }) else { return }
+        let id = shelf?.id ?? UUID().uuidString
         organize { data in
-            if let i = data.groups.firstIndex(where:{$0.id == group.id}) { data.groups[i] = group }
-            else { data.groups.append(group) }
+            if let i = data.groups.firstIndex(where: { $0.id == id }) { data.groups[i].name = name }
+            else if shelf == nil {
+                var group = Shelf(id:id,name:name)
+                if let paper { group.members.insert(paper) }
+                data.groups.append(group)
+            }
         }
-        if shelf == nil && organizer.groups.contains(where:{$0.id == group.id}) { changeScope(group.id) }
+        if shelf == nil && organizer.groups.contains(where: { $0.id == id }) { changeScope(id) }
     }
     func deleteShelf(_ shelf:Shelf) {
-        let alert = NSAlert()
-        alert.messageText = "删除分组「\(shelf.name)」？"
-        alert.informativeText = "论文、收藏、中文译文和解读都会保留。"
-        alert.addButton(withTitle:"取消")
-        alert.addButton(withTitle:"删除分组")
-        guard alert.runModal() == .alertSecondButtonReturn else { return }
+        guard AppDialog.confirm("删除分组「\(shelf.name)」？",
+            "论文、收藏、中文译文和解读都会保留。",
+            action:"删除分组") else { return }
         organize { $0.groups.removeAll { $0.id == shelf.id } }
+    }
+}
+
+private struct LibrarySearchField: NSViewRepresentable {
+    @Binding var text: String
+    func makeCoordinator() -> Coordinator { Coordinator($text) }
+    func makeNSView(context: Context) -> NSSearchField {
+        let field = NSSearchField()
+        field.placeholderString = "搜索论文…"
+        field.setAccessibilityLabel("搜索论文")
+        field.delegate = context.coordinator
+        field.setContentCompressionResistancePriority(.defaultLow, for:.horizontal)
+        return field
+    }
+    func updateNSView(_ field: NSSearchField, context: Context) {
+        if field.stringValue != text { field.stringValue = text }
+    }
+    final class Coordinator: NSObject, NSSearchFieldDelegate {
+        let text: Binding<String>
+        init(_ text: Binding<String>) { self.text = text }
+        func controlTextDidChange(_ notification: Notification) {
+            if let field = notification.object as? NSSearchField { text.wrappedValue = field.stringValue }
+        }
     }
 }
 
@@ -182,29 +194,50 @@ struct LibrarySidebar: View {
             reader.showNotice("已在「"+PaperImport.label(destination,in:reader.organizer)+"」中")
             return true
         }
+        if destination == "knowledge", let paper = reader.papers.first(where:{$0.id == id}) {
+            if reader.enqueueIndexIfNeeded(paper) { reader.showNotice("正在建立知识库索引",action:.tasks) }
+            else if reader.activeStudy(id) != nil { reader.showNotice("论文正在处理",action:.tasks) }
+            return true
+        }
         if destination == "stars" { reader.organize { $0.stars.insert(id) } }
         else if reader.organizer.groups.contains(where: { $0.id == destination }) { reader.include(id, in: destination) }
         else { return false }
         if reader.matches(id,destination) {reader.showNotice("已加入「"+PaperImport.label(destination,in:reader.organizer)+"」")}
         return true
     }
-    func filter(_ id:String,_ name:String,_ icon:String,_ count:Int) -> some View {
-        Button {
-            reader.changeScope(id)
-        } label: {
-            HStack(spacing:8) {
-                Image(systemName:icon).frame(width:19).foregroundStyle(id == "stars" ? Color.orange : Color.accentColor)
-                Text(name).lineLimit(1)
-                Spacer()
-                Text(String(count)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-            }.padding(.horizontal,9).frame(height:29).contentShape(Rectangle())
-                .background(Color.accentColor.opacity(reader.scope == id ? 0.14 : 0),in:RoundedRectangle(cornerRadius:6))
-        }.buttonStyle(.plain)
-        .overlay {
-            if highlight.target == id { RoundedRectangle(cornerRadius: 6).stroke(Color.accentColor, lineWidth: 2).allowsHitTesting(false) }
+    private func filter(_ id:String,_ name:String,_ icon:String,_ count:Int, tint:Color = .blue) -> some View {
+        let targeted = highlight.target == id
+        return HStack(spacing:8) {
+            Image(systemName:icon)
+                .font(.system(size:13,weight:.regular))
+                .foregroundStyle(reader.scope == id ? Color.primary : tint)
+                .frame(width:18)
+            Text(name).lineLimit(1)
+            Spacer(minLength:2)
+            if targeted {
+                Image(systemName:"plus.circle.fill").accessibilityLabel("松开以加入")
+                    .frame(width:24)
+            } else {
+                Text(String(count)).monospacedDigit().font(.caption).foregroundStyle(.secondary)
+                    .frame(minWidth:24)
+            }
+        }
+        .padding(.horizontal,6)
+        .frame(maxWidth:.infinity,minHeight:30)
+        .contentShape(Rectangle())
+        .background {
+            if targeted {
+                let ink = reader.scope == id ? Color.primary : Color.accentColor
+                RoundedRectangle(cornerRadius:7,style:.continuous)
+                    .fill(ink.opacity(0.13))
+                    .strokeBorder(ink,lineWidth:1.5)
+                    .allowsHitTesting(false)
+            }
         }
         .dropDestination(for: SidebarItem.self) { items, _ in drop(items, into: id) }
             isTargeted: { target(id, active: $0 && id != "recent") }
+        .listRowInsets(EdgeInsets(top:1,leading:4,bottom:1,trailing:4))
+        .tag(id)
     }
     func groupRow(_ group:Shelf) -> some View {
         filter(group.id,group.name,reader.scope == group.id ? "folder.fill" : "folder",group.members.count)
@@ -278,44 +311,43 @@ struct LibrarySidebar: View {
     }
     var body: some View {
         VStack(spacing:0) {
-            VStack(spacing:2) {
+            List(selection: Binding<String?>(get: { reader.scope }, set: { id in
+                if let id, id != reader.scope { reader.changeScope(id) }
+            })) {
                 filter("all","全部论文","books.vertical",reader.papers.count)
-                filter("recent","最近阅读","clock",reader.browser.recent.count)
-                filter("stars","我的收藏","star.fill",reader.organizer.stars.count)
-                filter("knowledge","知识库","books.vertical.fill",reader.indexedIDs.count)
-                filter("loose","未分组","tray",reader.papers.filter { reader.matches($0.id,"loose") }.count)
-                HStack {
-                    Text("分组").font(.subheadline.bold()).foregroundStyle(.secondary)
+                filter("recent","最近阅读","clock",reader.browser.recent.count,tint:.teal)
+                filter("stars","我的收藏","star",reader.organizer.stars.count,tint:.orange)
+                filter("knowledge","知识库","square.stack.3d.up",reader.indexedIDs.count,tint:.purple)
+                filter("loose","未分组","tray",reader.papers.filter { reader.matches($0.id,"loose") }.count,tint:.secondary)
+                HStack(spacing:8) {
+                    Text("分组").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                     Spacer()
-                    Button { reader.editShelf() } label: { Image(systemName:"folder.badge.plus") }
-                        .buttonStyle(.plain).help("新建分组").keyboardShortcut("n",modifiers:[.command,.shift])
-                }.padding(.horizontal,9).padding(.top,12).padding(.bottom,4)
-                if reader.organizer.groups.isEmpty {
-                    Button("新建第一个分组…") { reader.editShelf() }.buttonStyle(.link).padding(.vertical,5)
-                } else {
-                    ScrollView {
-                        VStack(spacing:1) {
-                            ForEach(reader.organizer.groups) { group in groupRow(group) }
-                        }
-                    }.frame(height:min(150,CGFloat(reader.organizer.groups.count)*30))
+                    Button { reader.editShelf() } label: {
+                        Image(systemName:"folder.badge.plus").font(.system(size:15,weight:.regular))
+                            .frame(width:24,height:28).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless).help("新建分组").accessibilityLabel("新建分组")
+                    .keyboardShortcut("n",modifiers:[.command,.shift])
                 }
-            }.padding(10)
+                .padding(.horizontal,6)
+                .listRowInsets(EdgeInsets(top:5,leading:4,bottom:1,trailing:4))
+                .selectionDisabled()
+                ForEach(reader.organizer.groups) { group in groupRow(group) }
+            }
+            .listStyle(.sidebar)
+            .frame(height:218 + CGFloat(min(reader.organizer.groups.count,5))*32)
             Divider()
             VStack(spacing: 0) {
                 let items = results
                 HStack(spacing:6) {
-                    Image(systemName:"magnifyingglass").foregroundStyle(.secondary)
-                    TextField("搜索论文…",text:$reader.search).textFieldStyle(.plain)
+                    LibrarySearchField(text:$reader.search)
                         .help("在当前分组搜索标题、作者、年份、刊会、DOI、arXiv 或文件名")
-                    if !reader.search.isEmpty {
-                        Button { reader.search = "" } label: { Image(systemName:"xmark.circle.fill") }.buttonStyle(.plain)
-                    }
                     if let id=reader.current, !items.contains(where:{$0.id==id}) {
                         Button {reader.locateCurrent()} label:{Image(systemName:"scope")}
                             .buttonStyle(.plain).help("定位当前论文 ⌘L")
                     }
                     sortMenu
-                }.padding(7).background(.quaternary,in:RoundedRectangle(cornerRadius:7)).padding(10)
+                }.padding(10)
                 let selection = Binding<String?>(
                     get: { LibrarySelection.highlighted(reader.current, in:items) },
                     set: { id in

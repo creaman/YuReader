@@ -13,6 +13,8 @@ import CryptoKit
         let pairs=URL(fileURLWithPath:CommandLine.arguments[2])
         let list=try JSONDecoder().decode([Item].self,from:Data(contentsOf:dir.appendingPathComponent("manifest.json")))
         let r=Reader()
+        r.prefs.addService(.openAI)
+        r.prefs.connections[0].sealedKey = Data([1])
         r.add(list.map{dir.appendingPathComponent($0.file)},to:"all")
         await r.importTask?.value
         r.clearSelection()

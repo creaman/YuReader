@@ -37,7 +37,7 @@ extension Reader {
         let content=SHA256.hash(data:try encoder.encode(pages)).map{String(format:"%02x",$0)}.joined()
         func serviceID(_ role:Purpose)->String {
             let item=settings.spec(role)
-            return digest([item.connection.uuidString,settings.connection(item.connection)?.address ?? "",item.model])
+            return digest([item.connection.uuidString,settings.connection(item.connection)?.address ?? "",settings.connection(item.connection)?.provider.rawValue ?? "",item.model])
         }
         let cache=ReadingCache(root:paper.directory,document:content,
                                vision:settings.vision ? serviceID(.vision):"text",reader:serviceID(.reading))
@@ -49,8 +49,10 @@ extension Reader {
             }
             return
         }
-        let client=try settings.resolve(.reading)
-        let vision=settings.vision ? try settings.resolve(.vision):nil
+        var client=try settings.resolve(.reading)
+        var vision=settings.vision ? try settings.resolve(.vision):nil
+        client.forStudy = true
+        vision?.forStudy = true
         guard let document=PDFDocument(url:paper.original) else { throw ReaderError("原文不可读。") }
         var study=Study(pages:pages,index:index,client:client,embedder:embedder,vision:vision,folder:paper.checkpoint(id),image:{ i in
             guard let doc=PDFDocument(url:paper.original),let page=doc.page(at:i),

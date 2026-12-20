@@ -170,7 +170,7 @@ docker run --rm --network none -v "$PWD/Tools:/reader/Tools:ro" -v "$PWD/Compone
 ```
 
 - `bash Tests/transport.sh` 使用本地 Node.js 和临时密钥，验证模型端点、存储权限与重定向。不会发起付费请求。
-- `bash Tests/release-window.sh /绝对路径/论文.pdf` 使用原生窗口和隔离库测试六个设置页面及翻译进度。可用 TEST_CAPTURE 指定截图目录。测试会短暂打开窗口，切换深浅色并重建工具栏。
+- `bash Tests/release-window.sh /绝对路径/论文.pdf` 使用原生窗口和隔离库测试七个设置页面、新建分组、论文库搜索和翻译进度。可用 TEST_CAPTURE 指定截图目录。测试会短暂打开窗口，切换深浅色并重建工具栏。
 - `bash Tests/release.sh` 在临时目录模拟发布流程，检查测试渠道、拒绝和成功分支。不会签名或上传。
 - `bash Tests/backup.sh 样本目录` 验证备份导入和损坏保护。每个子目录包含 paper.pdf、quick.notes.json 和 deep.notes.json。可提供对应的 zh.pdf，否则以原文副本模拟译文。
 

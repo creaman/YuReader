@@ -12,13 +12,9 @@ extension StorageSettings {
         if restore {
             do { try LibraryBackup.checkBackupFolder(url) }
             catch { state.message = error.localizedDescription; return }
-            let alert = NSAlert()
-            alert.alertStyle = .warning
-            alert.messageText = "用「\(url.lastPathComponent)」替换当前论文库？"
-            alert.informativeText = "请只使用可信备份。校验通过后保留当前库副本，替换全部论文并退出。重新打开后可按需重建知识库。模型设置和问答记录不变。"
-            alert.addButton(withTitle:"取消")
-            alert.addButton(withTitle:"恢复并退出").hasDestructiveAction = true
-            guard alert.runModal() == .alertSecondButtonReturn else {return}
+            guard AppDialog.confirm("用「\(url.lastPathComponent)」替换当前论文库？",
+                "请只使用可信备份。校验通过后保留当前库副本，替换全部论文并退出。重新打开后可按需重建知识库。模型设置和问答记录不变。",
+                action:"恢复并退出") else {return}
         }
         guard !busy, !reader.chat.busy, reader.infoDraft == nil else {
             state.message = "请先结束编辑、导入或后台任务。"
@@ -40,9 +36,8 @@ extension StorageSettings {
         reader.remember()
         state.message = ""
         reader.transferring = true
-        let progress = NSAlert()
-        progress.messageText = restore ? "正在校验并恢复论文库…" : "正在复制并校验论文库…"
-        progress.informativeText = "请保持磁盘连接。"
+        let progress = AppDialog.make(restore ? "正在校验并恢复论文库…" : "正在复制并校验论文库…",
+            "请保持磁盘连接。")
         let spinner = NSProgressIndicator()
         spinner.style = .bar
         spinner.isIndeterminate = true
@@ -71,9 +66,8 @@ extension StorageSettings {
         case .success(let location):
             if restore {
                 reader.current = nil
-                let alert = NSAlert()
-                alert.messageText = "已恢复论文库"
-                alert.informativeText = "请重新打开柚读。" + (location.map { "原库副本保存在\n"+$0.path } ?? "")
+                let alert = AppDialog.make("已恢复论文库",
+                    "请重新打开柚读。" + (location.map { "原库副本保存在\n"+$0.path } ?? ""))
                 alert.addButton(withTitle:"退出")
                 if location != nil {alert.addButton(withTitle:"显示原库并退出")}
                 if alert.runModal() == .alertSecondButtonReturn, let location {

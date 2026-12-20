@@ -1,6 +1,6 @@
 # 柚读 YuReader
 
-**1.0.0 · Build 100**　 Apple Silicon · macOS 14+ · AGPL-3.0-only
+**1.0.0 · Build 101**　 Apple Silicon · macOS 14+ · AGPL-3.0-only
 
 [官网](https://yureader.xueqiusoft.com/) · [English](README.en.md) · [使用指南](Docs/GUIDE.md) · [构建](Docs/BUILD.md) · [隐私](Docs/PRIVACY.md) · [第三方许可](Docs/THIRD_PARTY.md)
 
@@ -8,14 +8,16 @@
 
 ## 获取柚读
 
-从 [GitHub Releases](https://github.com/creaman/YuReader/releases/latest) 下载 `YuReader.dmg` 和校验文件。打开镜像，将柚读拖入「应用程序」。Build 99 用户请手动下载安装。自 Build 100 起，可通过「检查更新…」查看新版本。
+从 [GitHub Releases](https://github.com/creaman/YuReader/releases/latest) 下载 `YuReader.dmg` 和校验文件。退出柚读，打开镜像，将柚读拖入「应用程序」。在「关于柚读」确认构建号。
+
+Build 99 和 100 用户请手动下载。此次沿用 v1.0.0 标签，应用内检查更新可能显示已是最新版。请先完成后台任务，备份论文库并准备好自己的 API 密钥。旧版模型设置不迁移，升级后请重新添加服务、分配模型并核对自动建库等偏好。无需删除论文库。
 
 ![柚读原中对照，自制双语示例](Docs/images/reading.png)
 
 ## 开始阅读
 
 1. 将 PDF 拖进论文库。用 ⌘K 换论文，⌘F 查找文内文字。选中文字即可高亮或添加备注。阅读和批注可离线使用。
-2. 需要 AI 时，按 ⌘, 打开设置。在「模型服务」填写自己的服务地址和密钥，在「模型分配」选择、测试并保存所需模型。服务商可能按用量收费。
+2. 需要 AI 时，按 ⌘, 打开设置。在「模型服务」添加 OpenAI、阿里云百炼、DeepSeek 或自定义兼容服务，核对地址并填写自己的密钥，在「模型分配」选择、测试并保存所需模型。服务商可能按用量收费。
 3. 在「解读」中选择速读或精读。选中一段原文向 SideChat 提问，点击引用核对出处。要限制检索范围，请选「仅当前论文」。
 4. 需要译文时点击「翻译」，按提示安装组件。完成后切换中文或原中对照。扫描件可按需安装高级文档解析。
 

@@ -27,6 +27,40 @@
                 guard windows.count == 1, Self.settingsPage == page, checks == count else {exit(3)}
             }
             await select("设置…",page:"模型服务",count:0)
+            precondition(Library.root.path == ProcessInfo.processInfo.environment["TEST_LIBRARY"])
+            @MainActor func edit() async {
+                NotificationCenter.default.post(name:Notification.Name("TestEdit"),object:nil)
+                await pause(400)
+            }
+            @MainActor func closeChoosing(_ choice:NSApplication.ModalResponse) async {
+                let win = NSApp.windows.first { $0.isVisible && $0.contentLayoutRect.size == CGSize(width:780,height:610) }!
+                let timer = Timer(timeInterval:0.3,repeats:false) { _ in
+                    MainActor.assumeIsolated {
+                    guard NSApp.modalWindow != nil else {print("FAIL missing save prompt"); exit(6)}
+                    NSApp.stopModal(withCode:choice)
+                    NSApp.postEvent(NSEvent.otherEvent(with:.applicationDefined,location:.zero,modifierFlags:[],timestamp:0,windowNumber:0,context:nil,subtype:0,data1:0,data2:0)!,atStart:true)
+                    }
+                }
+                RunLoop.main.add(timer,forMode:.modalPanel)
+                win.performClose(nil)
+                timer.invalidate()
+                print("CLOSE",choice.rawValue,win.isVisible)
+                await pause(500)
+                precondition(win.isVisible == (choice == .alertSecondButtonReturn))
+            }
+            await edit()
+            let before = Library.load(Reader.prefsFile,fallback:Preferences())
+            precondition(before.concurrency == 3 && before.connections.isEmpty)
+            await closeChoosing(.alertSecondButtonReturn)
+            await closeChoosing(.alertThirdButtonReturn)
+            precondition(Library.load(Reader.prefsFile,fallback:Preferences()) == before)
+            await select("设置…",page:"模型服务",count:0)
+            await edit()
+            await closeChoosing(.alertFirstButtonReturn)
+            let saved = Library.load(Reader.prefsFile,fallback:Preferences())
+            precondition(saved.connections.count == 1 && saved.connections.first?.provider == .openAI && saved.concurrency == 3)
+            print("PASS isolated immediate settings, cancel, discard and save on window close")
+            await select("设置…",page:"模型服务",count:0)
             await select("关于柚读",page:"关于",count:0)
             @MainActor func closeSettings() async {
                 NSApp.windows.first { $0.isVisible && $0.contentView?.bounds.width == 780 }?.performClose(nil)

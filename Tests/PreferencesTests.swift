@@ -14,12 +14,10 @@ import Foundation
         for url in [Library.settings, Library.papers, Library.engines] {
             precondition(url.deletingLastPathComponent().path == Library.root.path)
         }
-        let kept = Library.cleanupTargets(keepPapers: true)
-        precondition(kept.contains(Library.engines) && kept.contains(Library.settings) && kept.contains(Library.tasks))
-        precondition(!kept.contains { Library.papers.path == $0.path || Library.papers.path.hasPrefix($0.path + "/") })
-        let erased = Library.cleanupTargets(keepPapers: false)
+        let erased = Library.cleanupTargets
+        precondition(!erased.contains { Bundle.main.bundleURL.path == $0.path || Bundle.main.bundleURL.path.hasPrefix($0.path + "/") })
         precondition(erased.contains(Library.root) && erased.contains(Library.cache) && erased.contains(Library.logs))
-        precondition((kept + erased).allSatisfy { $0.pathComponents.contains { $0.hasPrefix(identifier) } })
+        precondition(erased.allSatisfy { $0.pathComponents.contains { $0.hasPrefix(identifier) } })
         let id = String(repeating: "a", count: 64)
         let name = UUID().uuidString
         let d = UserDefaults(suiteName: name)!

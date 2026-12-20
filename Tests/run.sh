@@ -8,14 +8,14 @@ run=(docker run --rm --network none -v "$PWD:/reader:ro" -w /reader)
     /tmp/places
     swiftc -parse-as-library -swift-version 5 Sources/App/ChatGeometry.swift Tests/ChatGeometryTests.swift -o /tmp/chat-geometry
     /tmp/chat-geometry
-    swiftc Sources/Services/ModelScheduler.swift -parse-as-library -swift-version 5 Sources/Reading/Evidence.swift Tests/EvidenceTests.swift -o /tmp/evidence
+    swiftc Sources/Services/ModelScheduler.swift -parse-as-library -swift-version 5 Sources/Services/ModelPolicy.swift Sources/Reading/Evidence.swift Tests/EvidenceTests.swift -o /tmp/evidence
     /tmp/evidence
     swiftc -parse-as-library -swift-version 5 Sources/Services/JobQueue.swift Tests/JobQueueTests.swift -o /tmp/queue
     /tmp/queue
     sh Tests/stability.sh
     swiftc -parse-as-library -swift-version 5 Sources/Library/Storage.swift Tests/PreferencesTests.swift -o /tmp/prefs
     /tmp/prefs
-    swiftc -parse-as-library -swift-version 5 Sources/Services/ModelPreferences.swift Tests/ServiceCardTests.swift -o /tmp/cards
+    swiftc -parse-as-library -swift-version 5 Sources/Services/ModelPolicy.swift Sources/Services/ModelPreferences.swift Tests/ServiceCardTests.swift -o /tmp/cards
     /tmp/cards
     swiftc -parse-as-library -swift-version 5 Sources/Library/Storage.swift Sources/Library/Import.swift Tests/ImportTests.swift -o /tmp/imports
     /tmp/imports

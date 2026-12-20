@@ -25,6 +25,8 @@ func rss()->UInt64 {
     let start=ProcessInfo.processInfo.systemUptime
     let duration=Double(CommandLine.arguments[1])!
     let reader=Reader()
+    reader.prefs.addService(.openAI)
+    reader.prefs.connections[0].sealedKey = Data([1])
     for (index,path) in CommandLine.arguments.dropFirst(2).enumerated() {
         let key=String(index)
         let src=URL(fileURLWithPath:path)

@@ -13,13 +13,6 @@ struct StorageSettings: View {
     @StateObject var state = StorageState()
 
     var busy: Bool { reader.transferring || reader.importProgress != nil || reader.queue.count > 0 || !components.running.isEmpty }
-    private var installed: Bool {
-        let url = Bundle.main.bundleURL.standardizedFileURL
-        let folders = [URL(fileURLWithPath: "/Applications", isDirectory: true),
-                       FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications")]
-        return Bundle.main.bundleIdentifier == Library.identifier &&
-            folders.contains { $0.appendingPathComponent("YuReader.app").path == url.path }
-    }
 
     var body: some View {
         Section {
@@ -55,25 +48,15 @@ struct StorageSettings: View {
         }.disabled(busy)
         Section {
             Button("恢复默认设置…") { reset() }
-            Button("清除全部应用数据…", role: .destructive) { erase(uninstall: false) }
-            if installed {
-                Button("卸载 YuReader…", role: .destructive) { erase(uninstall: true) }
-            }
-        } header: { Text(installed ? "重置与卸载" : "重置") } footer: {
+            Button("清除全部应用数据…", role: .destructive) { erase() }
+        } header: { Text("重置") } footer: {
             if busy { Text("请先停止后台任务和组件安装。") }
         }.disabled(busy)
         if !state.message.isEmpty { Text(state.message).foregroundStyle(.secondary).textSelection(.enabled) }
     }
 
-    private func confirm(_ title: String, _ detail: String, _ action: String, option: NSButton? = nil) -> Bool {
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = title
-        alert.informativeText = detail
-        alert.accessoryView = option
-        alert.addButton(withTitle: "取消")
-        alert.addButton(withTitle: action).hasDestructiveAction = true
-        return alert.runModal() == .alertSecondButtonReturn && !busy
+    private func confirm(_ title: String, _ detail: String, _ action: String) -> Bool {
+        return AppDialog.confirm(title, detail, action:action) && !busy
     }
 
     private func trash(_ url: URL) throws {
@@ -116,22 +99,16 @@ struct StorageSettings: View {
         } catch { state.message = error.localizedDescription }
     }
 
-    private func erase(uninstall: Bool) {
-        let keep = NSButton(checkboxWithTitle: "保留论文库、分组、收藏、译文、解读和批注", target: nil, action: nil)
-        keep.state = .on
-        keep.sizeToFit()
-        guard !busy, !reader.chat.busy, !uninstall || installed,
-              confirm(uninstall ? "卸载 YuReader？" : "清除全部应用数据？",
-                      "将清除问答记录、设置、密钥、任务、运行环境、模型和缓存。导出的 PDF 不含高亮和备注。原始导入文件不受影响。",
-                      "继续", option: uninstall ? keep : nil) else { return }
-        let preserve = uninstall && keep.state == .on
-        let details = preserve ? "保留论文库、分组、收藏、译文、解读、高亮和备注，清除其他应用数据。" : "论文副本、分组、收藏、译文、解读、高亮和备注也将移至废纸篓。"
-        guard confirm(uninstall ? "确认卸载并退出？" : "确认清除并退出？", details,
-                      uninstall ? "卸载并退出" : "清除并退出") else { return }
+    private func erase() {
+        guard !busy, !reader.chat.busy,
+              confirm("清除全部应用数据？",
+                      "论文库、译文、解读、批注、问答记录、设置、密钥、任务、组件和缓存都将清除。请先备份论文库。外部原始文件不受影响。",
+                      "继续"),
+              confirm("确认清除并退出？", "应用数据将移至废纸篓，YuReader 仍保留在本机。", "清除并退出"),
+              !reader.chat.busy else { return }
         do {
-            if uninstall { try trash(Bundle.main.bundleURL) }
             URLCache.shared.removeAllCachedResponses()
-            for url in Library.cleanupTargets(keepPapers: preserve) { try trash(url) }
+            for url in Library.cleanupTargets { try trash(url) }
             reader.current = nil
             UserDefaults.standard.removePersistentDomain(forName: Library.identifier)
             NSApp.terminate(nil)

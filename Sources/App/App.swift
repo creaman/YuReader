@@ -86,6 +86,7 @@ private let appName = Bundle.main.object(forInfoDictionaryKey:"CFBundleDisplayNa
 }
 
 struct Workspace: View {
+    @Environment(\.openSettings) private var openSettings
     @EnvironmentObject var reader: Reader
     var body: some View {
         NavigationSplitView(columnVisibility:$reader.columns) {
@@ -115,6 +116,9 @@ struct Workspace: View {
                 }
             }
         }
+        .onChange(of:reader.modelSettingsPage) {
+            if reader.modelSettingsPage != nil { openSettings() }
+        }
         .sheet(item:$reader.infoDraft) { draft in
             PaperInfoView(draft:draft).environmentObject(reader)
         }
@@ -123,9 +127,11 @@ struct Workspace: View {
                 ActionBar().environmentObject(reader)
             }
         }
-        .alert(appName, isPresented: Binding(get: { reader.error != nil }, set: { if !$0 { reader.error = nil } })) {
-            Button("好") { reader.error = nil }
-        } message: { Text(reader.error ?? "") }
+        .onChange(of:reader.error, initial:true) { _, message in
+            guard let message else { return }
+            reader.error = nil
+            DispatchQueue.main.async { AppDialog.notify(message) }
+        }
     }
 }
 

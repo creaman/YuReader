@@ -65,6 +65,7 @@ extension PaperImport {
     }
 
     static func label(_ id: String, in organizer: Organizer) -> String {
+        if id == "knowledge" { return "知识库" }
         if id == "stars" { return "我的收藏" }
         return organizer.groups.first { $0.id == id }?.name ?? "全部论文"
     }

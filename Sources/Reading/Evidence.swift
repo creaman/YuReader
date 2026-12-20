@@ -119,7 +119,7 @@ extension Client {
         defer { session.invalidateAndCancel() }
         let (data,response) = try await ModelScheduler.shared.request(base) { try await session.data(for:request) }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else { throw ReaderError("向量服务 \(model) · HTTP \(status)，请检查模型 ID、地址和权限。") }
+        guard status == 200, ((try? JSONSerialization.jsonObject(with:data)) as? [String:Any])?["error"] == nil else { throw ModelHTTPError.response(status,data:data,key:key) }
         struct Reply:Decodable {
             struct Entry:Decodable { let index:Int; let embedding:[Float] }
             let data:[Entry]

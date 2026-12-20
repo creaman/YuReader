@@ -130,6 +130,14 @@ actor VisionProbe {
             print("PASS chat fact retrieval, appendix evidence and unsupported negatives")
             let client=Client()
             var study=Study(pages:pages,index:loaded,client:client,embedder:nil,vision:nil,folder:root,image:{_ in Data()},report:{_ in},strict:false)
+            let truncated = Client()
+            truncated.responses = [.failure(OutputTruncated(limit:3600,used:3600)),
+                                   .failure(OutputTruncated(limit:7696,used:7696)),
+                                   .success(#"{"ok":true}"#)]
+            let retryStudy = Study(pages:pages,index:loaded,client:truncated,embedder:nil,vision:nil,folder:root,image:{_ in Data()},report:{_ in},strict:false)
+            let result:[String:Bool] = try await retryStudy.request("test",limit:3600) { $0["ok"] == true }
+            precondition(result["ok"] == true && truncated.limits == [3600,7696,11792])
+            print("PASS bounded structured response retries after truncation")
             let cache=ReadingCache(root:root,document:"doc",vision:"vision",reader:"reader")
             let lesson=Study.Story(scene:"移动书本",questions:["哪里","为何","如何","结果"],contrast:nil)
             let outline=Outline(title:"移动",overview:"位置变化",topics:(1...6).map { i in
@@ -202,7 +210,8 @@ actor VisionProbe {
             let layered=ArticleHTML.layered("结论\n公式：λ<1\n实验对照\n反例与局限")
             precondition(layered.contains("class='conclusion'") && layered.contains("λ&lt;1") && layered.components(separatedBy:"class='reasoning'").count==4)
             print("PASS formula patches preserve training exceptions, reject ambiguous or overlapping edits and render escaped detail groups")
-            let prose=String(repeating:"一段简短的说明。",count:900)
+            // Keep this length-only fixture free of numerals, including Chinese digits.
+            let prose=String(repeating:"这是简短的说明。",count:900)
             for text in ["短文",prose] {
                 let draft=StudyArticle(sections:[.init(title:"概述",paras:[text],pages:[1])])
                 let reviewed=try await study.review(draft,quick:true,assets:[])
@@ -246,11 +255,9 @@ actor VisionProbe {
             precondition(TableReview.warnings([["name","A","B","Avg"],["model","3","5","9"]]).count==1)
         }
         do {
-            let host=URL(string:"https://dashscope.aliyuncs.com/compatible-mode/v1")!
-            let policy=ModelPolicy(model:"GLM-5.3",base:host)
-            precondition(policy.timeout==240 && policy.reserve==8192 && policy.options["reasoning_effort"] as? String=="low")
-            precondition(ModelPolicy(model:"qwen4-max",base:host).options["enable_thinking"] as? Bool==false)
-            precondition(ModelPolicy(model:"glm-5.3",base:URL(string:"https://example.org")!).options.isEmpty)
+            let policy=ModelPolicy(provider:.bailian,model:"glm-5.3")
+            precondition(policy.timeout==240 && policy.reserve==8192)
+            precondition(ModelPolicy(provider:.bailian,model:"qwen4-max").tokenLimitKey=="max_completion_tokens")
             let rows=[["Name","A/AVG.","A/QA","B/AVG."],["base","66.4","1","5"],["next","65.62","3","8"]]
             precondition(EvidenceAudit.columns(["B/AVG","A/AVG."],header:rows[0])==[3,1])
             precondition(EvidenceAudit.columns(["AVG"],header:rows[0]).isEmpty)

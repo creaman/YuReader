@@ -5,7 +5,8 @@ import Foundation
         let fm = FileManager.default
         precondition(Library.root.path == ProcessInfo.processInfo.environment["TEST_LIBRARY"])
         let file = Library.settings.appendingPathComponent("prefs.json")
-        let prefs = Preferences()
+        var prefs = Preferences()
+        prefs.addService(.bailian)
         let saved = try Vault.persist(prefs, edits:[prefs.connections[0].id:"sentinel"], to:file)
         let disk = try Data(contentsOf:file)
         precondition(disk.range(of:Data("sentinel".utf8)) == nil)
@@ -54,6 +55,32 @@ import Foundation
         precondition(session.configuration.urlCache == nil && session.configuration.httpCookieStorage == nil && session.configuration.urlCredentialStorage == nil)
         let (result, _) = try await session.data(from: base.appendingPathComponent("audit"))
         precondition(String(decoding:result,as:UTF8.self) == "11/0")
+        for provider in ModelProvider.allCases {
+            let model = provider.textModels.first ?? "fixture"
+            let service = Client(base:base.appendingPathComponent("protocol"),model:model,key:"sentinel",provider:provider)
+            let ids = try await service.availableModels()
+            let json = try await service.send("json",json:true)
+            var updates = [String]()
+            let streamed = try await service.chatText("stream") { updates.append($0) }
+            precondition(!updates.contains("") && updates.last == streamed, "missing final stream update")
+            precondition(ids == ["a","b"] && json == "{}" && streamed == "ok")
+        }
+        do { _ = try await client("sse").chatText("sample"){ _ in }; fatalError() }
+        catch { precondition(error.localizedDescription == "upstream SSE failure") }
+        for status in [400,401,429] {
+            do {
+                let service = client("error-\(status)")
+                switch status {
+                case 400: _ = try await service.send("sample")
+                case 401: _ = try await service.embed(["sample"])
+                default: _ = try await service.chatText("sample"){ _ in }
+                }
+                fatalError()
+            } catch {
+                precondition(error.localizedDescription == "HTTP \(status) · vendor error / 原始错误 [REDACTED]")
+            }
+        }
+        print("PASS provider request formats, models, JSON, SSE, 400/401/429 original messages")
         print("PASS redirects blocked, error redaction, no cookie or credential storage, no URL cache")
     }
 }

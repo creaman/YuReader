@@ -17,14 +17,11 @@ enum Library {
     static let tasks = root.appendingPathComponent("tasks.json")
     static let clearableStorage = [downloads, logs]
 
-    static func cleanupTargets(keepPapers: Bool) -> [URL] {
-        let ancillary = [cache, logs,
+    static let cleanupTargets = [cache, logs,
             userLibrary.appendingPathComponent("HTTPStorages/" + identifier),
             userLibrary.appendingPathComponent("HTTPStorages/" + identifier + ".binarycookies"),
             userLibrary.appendingPathComponent("WebKit/" + identifier),
-            userLibrary.appendingPathComponent("Saved Application State/" + identifier + ".savedState")]
-        return ancillary + (keepPapers ? [engines, settings, tasks, root.appendingPathComponent("Conversations.json")] : [root])
-    }
+            userLibrary.appendingPathComponent("Saved Application State/" + identifier + ".savedState"), root]
 
     static func diskSize(_ url: URL) -> Int64 {
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileAllocatedSizeKey, .fileSizeKey]

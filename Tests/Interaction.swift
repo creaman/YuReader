@@ -27,7 +27,11 @@ import PDFKit
             precondition(options.map(\.title)==["原文","中文译文","速读","精读"])
             precondition(options.map(\.isEnabled)==states)
             for (i,item) in options.enumerated() {
-                precondition(item.view is DownloadRow && item.view!.accessibilityPerformPress()==states[i])
+                precondition(item.view == nil && item.image?.isValid == true)
+                if states[i] {
+                    menu.performActionForItem(at:menu.index(of:item))
+                    precondition(popup.selection == DownloadFormat.allCases[i])
+                }
             }
         }
         let quick:[Note]=Library.load(folder.appendingPathComponent("quick.notes.json"),fallback:[])
@@ -44,7 +48,7 @@ import PDFKit
             print("DISTINCT translated PDF",doc.pages)
         }
         reader.available=true;reader.briefNotes=quick;check([true,true,true,true])
-        print("PASS menu order, separator, accessibility press, disabled, partial and complete")
+        print("PASS menu order, separator, native actions and SF Symbols, disabled, partial and complete")
         let active=reader.queue.enqueue(doc.id,kind:.translation){_ in try await Task.sleep(for:.seconds(120))}!
         let activeStudy=reader.queue.enqueue(doc.id,kind:.deep){_ in try await Task.sleep(for:.seconds(120))}!
         reader.queue.report(active,"生成中文排版 · 100% · 第 101–120 页")
@@ -181,6 +185,20 @@ import PDFKit
         precondition(reader.current==doc.id && reader.place==before)
         print("PASS changing library scope preserves active reading")
         let other=reader.papers.first(where:{$0.id != doc.id})!
+        reader.prefs=Preferences()
+        reader.prefs.parsing = .off
+        precondition(reader.importDrop([source],to:"knowledge"))
+        await reader.importTask?.value
+        for _ in 0..<250 where reader.activeStudy(other.id) != nil { try await Task.sleep(for:.milliseconds(80)) }
+        precondition(other.indexed && reader.indexedIDs.contains(other.id))
+        precondition(!reader.enqueueIndexIfNeeded(other))
+        reader.knowledgeAction(other,remove:true)
+        precondition(reader.enqueueIndexIfNeeded(other))
+        precondition(!reader.enqueueIndexIfNeeded(other))
+        for _ in 0..<250 where reader.activeStudy(other.id) != nil { try await Task.sleep(for:.milliseconds(80)) }
+        precondition(other.indexed && reader.indexedIDs.contains(other.id))
+        reader.knowledgeAction(other,remove:true)
+        print("PASS offline knowledge import, reuse and duplicate suppression")
         let ref=SourceLink(document:other.id,title:"Other",page:1,excerpt:"unmatched text")
         let broken=Data("truncated".utf8)
         try broken.write(to:other.original,options:.atomic)

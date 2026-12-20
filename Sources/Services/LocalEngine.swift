@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 enum LocalEngine {
     private static let lock = NSLock()
@@ -9,26 +10,27 @@ enum LocalEngine {
         defer { lock.unlock() }
         if let task = tasks[id], task.isRunning { task.terminate() }
     }
-    static func run(_ name:String, script:String, id:UUID, work:URL, arguments:[String], key:String = "", report:(String)->Void) throws {
+    static func run(_ name:String, script:String, id:UUID, work:URL, arguments:[String], key:String = "", provider:ModelProvider = .custom, report:(String)->Void) throws {
         guard let kind = EngineKind(rawValue:name), let executable = kind.executable,
               let file = Bundle.main.url(forResource:script,withExtension:"py") else {
             throw ReaderError("请在组件管理中安装相应组件。")
         }
-        try execute(kind,executable:executable,id:id,work:work,arguments:[file.path]+arguments,key:key,report:report)
+        try execute(kind,executable:executable,id:id,work:work,arguments:[file.path]+arguments,key:key,provider:provider,report:report)
     }
 
-    private static func forward(_ payload:String,base:URL,key:String,to pipe:FileHandle) async {
+    private static func forward(_ payload:String,base:URL,key:String,provider:ModelProvider,to pipe:FileHandle,failure:OSAllocatedUnfairLock<ModelHTTPError?>) async {
         var status=502, data=Data()
         if let body=Data(base64Encoded:payload),
            let object=try? JSONSerialization.jsonObject(with:body) as? [String:Any],
            object["messages"] is [Any], object["stream"] as? Bool != true {
             let session=ModelTransport.session()
             defer {session.invalidateAndCancel()}
-            var request=URLRequest(url:base.appendingPathComponent("chat/completions"),timeoutInterval:90)
+            let policy = ModelPolicy(provider:provider,model:object["model"] as? String ?? "")
+            var request=URLRequest(url:base.appendingPathComponent("chat/completions"),timeoutInterval:policy.timeout)
             request.httpMethod="POST"
             request.setValue("Bearer "+key,forHTTPHeaderField:"Authorization")
             request.setValue("application/json",forHTTPHeaderField:"Content-Type")
-            request.httpBody=body
+            request.httpBody = try? JSONSerialization.data(withJSONObject:policy.body(object))
             if let (bytes,response)=try? await ModelScheduler.shared.request(base,operation:{
                 try await session.data(for:request)
             }),let http=response as? HTTPURLResponse {
@@ -37,11 +39,18 @@ enum LocalEngine {
             }
         }
         guard !Task.isCancelled else {return}
+        let object = try? JSONSerialization.jsonObject(with:data) as? [String:Any]
+        if status != 200 || object?["error"] != nil {
+            let error = ModelHTTPError.response(status,data:data,key:key)
+            failure.withLock { $0 = error }
+        } else {
+            TokenMeter.current?.record(object?["usage"] as? [String:Any])
+        }
         try? pipe.write(contentsOf:Data("\(status) \(data.base64EncodedString())\n".utf8))
     }
 
     static func execute(_ kind:EngineKind,executable:URL,id:UUID,work:URL,arguments:[String],
-                        key:String = "",installer:Bool = false,report:(String)->Void) throws {
+                        key:String = "",provider:ModelProvider = .custom,installer:Bool = false,report:(String)->Void) throws {
         let name = kind.rawValue
         let home = kind.home
         guard let file = Bundle.main.url(forResource:installer ? "install" : "resources",withExtension:"py") else {
@@ -75,6 +84,7 @@ enum LocalEngine {
             if task.isRunning { task.terminate(); task.waitUntilExit() }
         }
         try Task.checkCancellation()
+        let remoteFailure = OSAllocatedUnfairLock<ModelHTTPError?>(initialState:nil)
         var pending:Task<Void,Never>?
         defer {pending?.cancel();try? input.fileHandleForWriting.close()}
         if endpoint == nil {
@@ -91,8 +101,8 @@ enum LocalEngine {
                 buffer.removeSubrange(...end)
                 if let endpoint,line.hasPrefix("YU_CHAT ") {
                     let payload=String(line.dropFirst(8))
-                    pending=Task.detached {
-                        await forward(payload,base:endpoint,key:key,to:input.fileHandleForWriting)
+                    pending=Task {
+                        await forward(payload,base:endpoint,key:key,provider:provider,to:input.fileHandleForWriting,failure:remoteFailure)
                     }
                 } else if name == "Translate", line == "YU_TRANSLATION_ASSETS_READY" {
                     try? Data().write(to:kind.marker(source:source),options:.atomic)
@@ -109,6 +119,7 @@ enum LocalEngine {
         task.waitUntilExit()
         try Task.checkCancellation()
         guard task.terminationStatus == 0 else {
+            if let error = remoteFailure.withLock({ $0 }) {throw error}
             if let failure { throw ReaderError(failure) }
             throw ReaderError("\(kind.title)中断（\(last)），请检查引擎资源、网络和模型配置。")
         }

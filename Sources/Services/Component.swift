@@ -187,12 +187,11 @@ enum EngineKind:String,CaseIterable {
     }
     func require(_ kind:EngineKind,paper:Paper,reason:String) async throws -> Bool {
         if running[kind] == nil && kind.executable == nil {
-            let alert = NSAlert()
-            alert.messageText = "为《\(paper.title)》安装 \(kind.title)？"
-            alert.informativeText = "\(reason)\n依赖约 \(kind.size)，首次使用还需下载模型资源。可在设置中查看进度、暂停或离线导入。"
+            let alert = AppDialog.make("为《\(paper.title)》安装 \(kind.title)？",
+                "\(reason)\n依赖约 \(kind.size)，首次使用还需下载模型资源。可在设置中查看进度、暂停或离线导入。")
             alert.addButton(withTitle:"安装并继续")
             if kind == .miner { alert.addButton(withTitle:"本次用基础解析") }
-            alert.addButton(withTitle:"取消任务")
+            alert.addButton(withTitle:"取消任务").keyEquivalent = "\u{1b}"
             let result = alert.runModal()
             if result == .alertSecondButtonReturn && kind == .miner { return false }
             guard result == .alertFirstButtonReturn else { throw ReaderError("未安装 \(kind.title)，可在队列重试。") }
@@ -204,12 +203,9 @@ enum EngineKind:String,CaseIterable {
     }
     func remove(_ kind:EngineKind,cache:Bool) {
         guard running[kind] == nil else { return }
-        let panel = NSAlert()
-        panel.messageText = cache ? "清除 \(kind.title) 安装缓存？" : "卸载 \(kind.title) 和本地模型？"
-        panel.informativeText = cache ? "未完成的下载也会移到废纸篓。已安装的组件和模型会保留。" : "运行环境、下载缓存与模型会移到废纸篓。不会删除论文、译文或解读。"
-        panel.addButton(withTitle:"取消")
-        panel.addButton(withTitle:cache ? "清除" : "卸载")
-        guard panel.runModal() == .alertSecondButtonReturn else { return }
+        guard AppDialog.confirm(cache ? "清除 \(kind.title) 安装缓存？" : "卸载 \(kind.title) 和本地模型？",
+            cache ? "未完成的下载也会移到废纸篓。已安装的组件和模型会保留。" : "运行环境、下载缓存与模型会移到废纸篓。不会删除论文、译文或解读。",
+            action:cache ? "清除" : "卸载") else { return }
         do { try uninstall(kind,cache:cache) }
         catch { status[kind] = error.localizedDescription }
     }

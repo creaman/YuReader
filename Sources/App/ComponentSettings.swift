@@ -87,7 +87,7 @@ struct ComponentSettings:View {
                             panel.message = "选择包含全部锁定 wheel 的目录。"
                             if panel.runModal() == .OK, let url = panel.url { start(kind,offline:url) }
                         }
-                        Button(kind.cached ? "继续安装" : "下载安装") { start(kind) }.buttonStyle(.borderedProminent)
+                        Button(kind.cached ? "继续安装" : "下载安装") { start(kind) }
                     }
                 }
             }

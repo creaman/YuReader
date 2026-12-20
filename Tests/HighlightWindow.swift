@@ -12,6 +12,8 @@ import PDFKit
             let pairs=URL(fileURLWithPath:CommandLine.arguments[2])
             let doc=try! Library.importPDF(dir.appendingPathComponent("en/1609.04747.pdf"))
             let r=Reader()
+            r.prefs.addService(.openAI)
+            r.prefs.connections[0].sealedKey = Data([1])
             r.papers=[doc]
             try! FileManager.default.copyItem(at:pairs.appendingPathComponent("1609.04747/result.mono.pdf").resolvingSymlinksInPath(),to:doc.translation)
             let main=NSWindow(contentRect:NSRect(x:150,y:130,width:1160,height:640),styleMask:[.titled,.closable],backing:.buffered,defer:false)
@@ -120,6 +122,7 @@ import PDFKit
                     print("EDIT",side,v.highlights.toolbar != nil)
                     guard v.highlights.toolbar != nil else {exit(5)}
                     guard let edit=v.highlights.toolbar?.subviews.compactMap({$0 as? NSButton}).first(where:{$0.toolTip=="添加备注"}) else {exit(7)}
+                    precondition(edit.image != nil)
                     let point=edit.convert(CGPoint(x:edit.bounds.midX,y:edit.bounds.midY),to:nil)
                     let openTime=ProcessInfo.processInfo.systemUptime
                     mouse(.leftMouseDown,point);mouse(.leftMouseUp,point)
@@ -199,6 +202,7 @@ import PDFKit
                     print("EDITOR",side,"IME autosave undo redo menu")
                     mouse(.leftMouseDown,middle);mouse(.leftMouseUp,middle)
                     await pause(150)
+                    precondition(v.highlights.toolbar?.subviews.compactMap({$0 as? NSButton}).first(where:{$0.toolTip=="编辑备注"})?.image != nil)
                     guard let bubble=v.highlights.toolbar?.subviews.compactMap({$0 as? NSButton}).first(where:{$0.toolTip=="询问 SideChat"}) else {exit(13)}
                     r.chat.draft="解释这段"
                     _=bubble.sendAction(bubble.action!,to:bubble.target)
@@ -207,7 +211,33 @@ import PDFKit
                     precondition(r.activePDF===v)
                     r.asking=false
                     print("BUBBLE",side,"draft and return")
-                    mouse(.leftMouseDown,middle);mouse(.leftMouseUp,middle)
+                    await pause(350)
+                    let pageForRemoval = v.document!.page(at:prior.lines[0].page)!
+                    let rectForRemoval = v.convert(v.convert(prior.lines[0].rect,from:pageForRemoval),to:nil)
+                    let pointForRemoval = CGPoint(x:rectForRemoval.midX,y:rectForRemoval.midY)
+                    mouse(.leftMouseDown,pointForRemoval);mouse(.leftMouseUp,pointForRemoval)
+                    await pause(150)
+                    guard let remove = v.highlights.toolbar?.subviews.compactMap({$0 as? NSButton}).first(where:{$0.toolTip=="移除高亮"}) else {exit(14)}
+                    let timer = Timer(timeInterval:0.3,repeats:false) { _ in
+                        MainActor.assumeIsolated {
+                            precondition(NSApp.modalWindow != nil)
+                            NSApp.stopModal(withCode:.alertSecondButtonReturn)
+                        }
+                    }
+                    RunLoop.main.add(timer,forMode:.modalPanel)
+                    _ = remove.sendAction(remove.action!,to:remove.target)
+                    timer.invalidate()
+                    precondition(!v.highlights.records.contains { $0.id == prior.id })
+                    r.annotationHistory.step(redo:false)
+                    precondition(v.highlights.records.contains(prior))
+                    print("PASS highlight confirmation and undo",side)
+                    // Returning to the source can scroll or resize the PDF.
+                    await pause(350)
+                    let currentPage = v.document!.page(at:prior.lines[0].page)!
+                    let target = v.convert(v.convert(prior.lines[0].rect,from:currentPage),to:nil)
+                    let returnPoint = CGPoint(x:target.midX,y:target.midY)
+                    precondition(v.visibleRect.contains(v.convert(returnPoint,from:nil)))
+                    mouse(.leftMouseDown,returnPoint);mouse(.leftMouseUp,returnPoint)
                     await pause(150)
                     precondition(v.highlights.toolbar != nil)
                     key("H",4,[.command,.shift])

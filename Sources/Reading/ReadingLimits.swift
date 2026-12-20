@@ -1,11 +1,5 @@
 import Foundation
 
-struct ModelHTTPError: LocalizedError {
-    let status:Int
-    let message:String
-    var errorDescription:String? { message }
-}
-
 struct OutputTruncated:LocalizedError {
     let limit:Int
     let used:Int?

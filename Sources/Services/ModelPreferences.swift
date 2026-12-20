@@ -8,10 +8,14 @@ struct ReaderError: LocalizedError {
 
 struct Connection: Identifiable, Codable, Equatable {
     var id = UUID()
-    var name = "阿里云百炼"
+    var provider = ModelProvider.custom
+    var name = ""
     var sealedKey: Data?
-    static let bailianURL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
-    var address = Connection.bailianURL
+    var address = ""
+
+    static func preset(_ provider:ModelProvider) -> Self {
+        Connection(provider:provider,name:provider.title,address:provider.address)
+    }
 
     var displayName: String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -35,7 +39,7 @@ enum Purpose: String, CaseIterable, Identifiable, Codable {
 
 struct BindingSpec: Codable, Equatable {
     var connection: UUID
-    var model = "qwen4-max"
+    var model = ""
     var follows = false
 }
 
@@ -53,16 +57,39 @@ struct Preferences: Codable, Equatable {
     var ragMode: EngineMode { retrieval ?? .auto }
     var concurrency: Int?
     init() {
-        let first = Connection()
-        connections = [first]
-        roles = Dictionary(uniqueKeysWithValues: Purpose.allCases.map {
-            ($0, BindingSpec(connection: first.id, model: $0 == .embedding ? "qwen3.7-text-embedding" : "qwen4-max", follows: $0 == .vision || $0 == .translating))
-        })
+        connections = []
+        roles = [:]
     }
+
+    mutating func addService(_ provider:ModelProvider) {
+        let service = Connection.preset(provider)
+        connections.append(service)
+        if connections.count == 1 {
+            for role in Purpose.allCases { assign(role,to:service.id) }
+        }
+    }
+
     func spec(_ role: Purpose) -> BindingSpec {
         let base = roles[.reading] ?? BindingSpec(connection: connections.first?.id ?? UUID())
-        let item = roles[role] ?? BindingSpec(connection: base.connection, model: role == .embedding ? "qwen3.7-text-embedding" : base.model)
+        let item = roles[role] ?? BindingSpec(connection:base.connection)
         return item.follows ? base : item
+    }
+
+    mutating func assign(_ role:Purpose,to id:UUID) {
+        guard let provider = connection(id)?.provider else { return }
+        let choices = role == .embedding ? provider.embeddings : provider.textModels
+        roles[role] = BindingSpec(connection:id,model:choices.first ?? "",follows:roles[role]?.follows ?? (role == .vision || role == .translating))
+    }
+
+    mutating func changeProvider(_ id:UUID,to provider:ModelProvider) {
+        guard let old = connection(id),old.provider != provider else {return}
+        updateConnection(id) {
+            $0.provider = provider
+            if old.name == old.provider.title || old.name.isEmpty { $0.name = provider.title }
+            $0.address = provider.address
+            $0.sealedKey = nil
+        }
+        for role in Purpose.allCases where roles[role]?.connection == id { assign(role,to:id) }
     }
 
     // A retiring SwiftUI text field may still read or commit after its row was removed.
@@ -75,11 +102,17 @@ struct Preferences: Codable, Equatable {
         edit(&connections[index])
     }
 
-    mutating func removeConnection(_ id: UUID, replacingWith replacement: UUID) -> Bool {
+    mutating func removeConnection(_ id: UUID, replacingWith replacement: UUID?) -> Bool {
+        guard let replacement else {
+            guard connections.count == 1, connections.first?.id == id else { return false }
+            connections.removeAll()
+            roles.removeAll()
+            return true
+        }
         guard id != replacement, connection(replacement) != nil,
               let index = connections.firstIndex(where: { $0.id == id }) else { return false }
         for role in Purpose.allCases where roles[role]?.connection == id {
-            roles[role]?.connection = replacement
+            assign(role,to:replacement)
         }
         connections.remove(at: index)
         return true

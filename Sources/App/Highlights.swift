@@ -77,7 +77,7 @@ private final class ReaderInk:PDFAnnotation {}
     var editor:AnnotationEditor? {popup?.contentViewController as? AnnotationEditor}
     private var translated=false
     private var pending:TextHighlight?
-    private(set) var toolbar:NSVisualEffectView?
+    private(set) var toolbar:NSView?
     private var monitor:Any?
     private var tracking=false
     private var start=CGPoint.zero
@@ -334,20 +334,8 @@ private final class ReaderInk:PDFAnnotation {}
         dismiss()
         pending=entry
         let existing=ink[entry.id] != nil
-        let panel=NSVisualEffectView()
-        panel.material = .popover
-        panel.state = .active
-        panel.blendingMode = .withinWindow
-        panel.wantsLayer=true
-        panel.layer?.cornerRadius=11
-        panel.layer?.masksToBounds=true
-        panel.layer?.borderWidth=0.5
-        panel.layer?.borderColor=NSColor.gray.withAlphaComponent(0.38).cgColor
-        let shadow=NSShadow()
-        shadow.shadowBlurRadius=7
-        shadow.shadowOffset=NSSize(width:0,height:-2)
-        shadow.shadowColor=NSColor.black.withAlphaComponent(0.2)
-        panel.shadow=shadow
+        let panel = NSView()
+        panel.wantsLayer = true
         var buttons=[NSView]()
         for color in HighlightColor.allCases {
             let image=NSImage(size:NSSize(width:24,height:24),flipped:false) { rect in
@@ -373,7 +361,11 @@ private final class ReaderInk:PDFAnnotation {}
             let separator=NSBox(frame:NSRect(x:0,y:9,width:1,height:18))
             separator.boxType = .separator
             buttons.append(separator)
-            buttons.append(symbol(entry.note==nil ? "square.and.pencil":"note.text",entry.note==nil ? "添加备注":"编辑备注",#selector(editNote)))
+            let note = symbol(entry.note == nil ? "note.text.badge.plus" : "square.and.pencil",
+                              entry.note == nil ? "添加备注" : "编辑备注", #selector(editNote))
+            note.symbolConfiguration = .init(pointSize:15,weight:.regular)
+            if entry.note != nil { note.contentTintColor = .controlAccentColor }
+            buttons.append(note)
             buttons.append(symbol("bubble.left","询问 SideChat",#selector(ask)))
             if existing {buttons.append(symbol("trash","移除高亮",#selector(remove)))}
         }
@@ -394,6 +386,28 @@ private final class ReaderInk:PDFAnnotation {}
         let y=above>=area.minY && above+36<=area.maxY ? above:below
         panel.frame=CGRect(x:max(area.minX,min(bounds.midX-width/2,area.maxX-width)),
                            y:max(area.minY,min(y,area.maxY-36)),width:width,height:36)
+        // Mask the material itself. The host casts the shadow outside the mask.
+        let radius:CGFloat = 11
+        let backdrop = NSVisualEffectView(frame:panel.bounds)
+        backdrop.material = .popover
+        backdrop.state = .active
+        backdrop.blendingMode = .withinWindow
+        backdrop.maskImage = NSImage(size:panel.bounds.size,flipped:false) { rect in
+            NSColor.white.setFill()
+            NSBezierPath(roundedRect:rect,xRadius:radius,yRadius:radius).fill()
+            return true
+        }
+        backdrop.wantsLayer = true
+        backdrop.layer?.cornerRadius = radius
+        backdrop.layer?.masksToBounds = true
+        backdrop.layer?.borderWidth = 0.5
+        backdrop.layer?.borderColor = NSColor.gray.withAlphaComponent(0.38).cgColor
+        panel.addSubview(backdrop,positioned:.below,relativeTo:nil)
+        panel.layer?.shadowPath = CGPath(roundedRect:panel.bounds,cornerWidth:radius,cornerHeight:radius,transform:nil)
+        panel.layer?.shadowColor = NSColor.black.cgColor
+        panel.layer?.shadowOpacity = 0.2
+        panel.layer?.shadowOffset = CGSize(width:0,height:-2)
+        panel.layer?.shadowRadius = 5
         view.addSubview(panel,positioned:.above,relativeTo:nil)
         toolbar=panel
     }
@@ -407,12 +421,9 @@ private final class ReaderInk:PDFAnnotation {}
     @objc private func remove() {
         guard let entry=pending else {return}
         if entry.note != nil {
-            let alert=NSAlert()
-            alert.messageText="移除高亮和备注？"
-            alert.informativeText="可在当前论文中按 ⌘Z 撤销。"
-            alert.addButton(withTitle:"取消")
-            alert.addButton(withTitle:"移除")
-            guard alert.runModal() == .alertSecondButtonReturn,ink[entry.id] != nil else {return}
+            guard AppDialog.confirm("移除高亮和备注？",
+                "可在当前论文中按 ⌘Z 撤销。",
+                action:"移除"),ink[entry.id] != nil else {return}
             pending=entry
         }
         commit(nil)

@@ -102,6 +102,7 @@ import PDFKit
     func send(_ reader:Reader) {
         let text=draft.trimmingCharacters(in:.whitespacesAndNewlines)
         guard !busy,!text.isEmpty else {return}
+        guard !reader.needsSetup(.reading) else {return}
         let query=online ? keywords.trimmingCharacters(in:.whitespacesAndNewlines):""
         if online && query.isEmpty {message="请填写允许发送给 Crossref 的公开关键词。";return}
         let papers=reader.papers,session=thread,selection=focus
@@ -155,6 +156,7 @@ import PDFKit
 extension Reader {
     func toggleChat() {
         if asking { asking=false; return }
+        guard !needsSetup(.reading) else {return}
         if notesVisible,let current,chat.thread.ids==[current],
            [.current,.strict].contains(chat.thread.range),chat.focus==nil,chat.draft.isEmpty {
             askAbout(readingSection)
@@ -164,7 +166,7 @@ extension Reader {
     }
 
     func askAbout(_ index:Int) {
-        guard let paper,notes.indices.contains(index) else {return}
+        guard let paper,notes.indices.contains(index), !needsSetup(.reading) else {return}
         asking=true
         guard !chat.busy else {return}
         let context=ReadingContext(document:paper.id,note:notes[index])
@@ -182,7 +184,7 @@ extension Reader {
     }
 
     func askAnnotation(_ row:AnnotationRow) {
-        guard let paper else {return}
+        guard let paper, !needsSetup(.reading) else {return}
         guard !chat.busy else {showNotice("请等待当前回答完成");return}
         let draft=chat.draft
         if chat.thread.ids != [paper.id] || ![.current,.strict].contains(chat.thread.range) {

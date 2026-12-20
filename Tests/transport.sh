@@ -18,6 +18,30 @@ let count = 0, failures = 0
 const server = http.createServer((req, res) => {
     const route = req.url.split('/')[1]
     if (route === 'audit') return res.end(count + '/' + failures)
+    if (route === 'protocol') {
+        if (req.headers.authorization !== 'Bearer sentinel') return res.writeHead(401).end()
+        if (req.url === '/protocol/models' && req.method === 'GET')
+            return res.end(JSON.stringify({data:[{id:'b'},{id:'a'},{id:'b'}]}))
+        let input = ''
+        req.on('data', chunk => input += chunk)
+        req.on('end', () => {
+            const body = JSON.parse(input)
+            const modern = ['gpt-6.3-astra','qwen4-max'].includes(body.model)
+            const limit = modern ? body.max_completion_tokens : body.max_tokens
+            if (!limit || (modern ? body.max_tokens : body.max_completion_tokens) ||
+                'temperature' in body || 'thinking' in body || 'enable_thinking' in body ||
+                (!body.stream && body.response_format?.type !== 'json_object'))
+                return res.writeHead(400).end('bad protocol')
+            if (body.stream) return res.end('data: {"choices":[{"delta":{"role":"assistant"}}]}\n\ndata: {"choices":[{"delta":{"content":"o"}}]}\n\ndata: {"choices":[{"delta":{"content":"k"}}]}\n\ndata: [DONE]\n\n')
+            res.end(JSON.stringify({choices:[{message:{content:'{}'}}]}))
+        })
+        return
+    }
+    if (route === 'sse') return res.end('data: {"error":{"message":"upstream SSE failure"}}\n\n')
+    if (route.startsWith('error-')) {
+        res.writeHead(Number(route.slice(6)), {'Retry-After':'120'})
+        return res.end(JSON.stringify({error:{message:'vendor error / 原始错误 sentinel'}}))
+    }
     count++
     if (route === 'trap' || req.method !== 'POST' || req.headers.authorization !== 'Bearer sentinel' || req.headers.cookie) failures++
     let body = ''
