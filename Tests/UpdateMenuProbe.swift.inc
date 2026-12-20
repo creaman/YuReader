@@ -16,7 +16,8 @@
                 print("MENU",titles)
                 guard let index = titles.firstIndex(of:title),
                       let settings = titles.firstIndex(of:"设置…"),
-                      titles.firstIndex(of:"检查更新…") == settings + 1,
+                      let about = titles.firstIndex(of:"关于柚读"),
+                      titles.firstIndex(of:"检查更新…") == about + 1, about + 1 < settings,
                       menu.items[settings].keyEquivalent == ",",
                       menu.items[settings].keyEquivalentModifierMask == .command,
                       titles.filter({$0 == title}).count == 1, menu.items[index].isEnabled else {exit(2)}

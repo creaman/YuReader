@@ -80,8 +80,6 @@ struct HelpCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
             Button("关于柚读") { about() }
-        }
-        CommandGroup(after: .appSettings) {
             Button("检查更新…") {
                 about()
                 updater.check()
