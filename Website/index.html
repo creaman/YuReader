@@ -1,38 +1,115 @@
 <!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>柚读 YuReader · 在 Mac 上读懂论文</title>
-<meta name="description" content="从速读、精读到带出处的问答，在 Mac 上对照中文译文与原文阅读论文。">
+<title>柚读 YuReader · 读懂英文论文，随时回到原文。</title>
+<meta name="description" content="为 Mac 打造的开源 AI 论文阅读器，支持双语对照、论文解读和引用溯源。">
 <link rel="canonical" href="https://yureader.xueqiusoft.com/"><link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css">
 </head><body>
-<header><nav><a class="logo" href="#top"><img width="42" height="42" src="icon.png" alt="">柚读 <span>YuReader</span></a><a href="#reading">阅读方式</a><a href="#local">数据与隐私</a><a href="https://github.com/creaman/YuReader">GitHub</a><a class="pill" href="#release">获取柚读</a></nav></header>
+<header><nav><a class="logo" href="#top"><img width="36" height="36" src="icon.png" alt="">柚读</a><a href="#reading">阅读方式</a><a href="#local">数据与隐私</a><a href="https://github.com/creaman/YuReader">GitHub</a><a class="pill" href="#release">获取柚读</a></nav></header>
 <main id="top">
 <section class="hero">
 
 <div class="tag">Apple Silicon　 ·　 macOS 14+</div>
-<h1>读懂论文，<em>从一个问题开始。</em></h1>
-<p>先抓住大意，再读懂细节。<br>有疑问，随时回到原文。</p>
+<h1>读懂英文论文，<em>随时回到原文。</em></h1>
+<p>为 Mac 打造的开源 AI 论文阅读器，<span>支持双语对照、论文解读和引用溯源。</span></p>
 <div class="hero-actions">
   <a class="pill" href="https://github.com/creaman/YuReader/releases/latest/download/YuReader.dmg">下载 YuReader</a>
   <a class="quiet" href="https://github.com/creaman/YuReader">查看源码与文档 ↗</a>
 </div>
-<div class="release-meta" aria-live="polite"></div>
+<div class="release-meta" aria-live="polite"><span class="version"></span><span class="downloads"></span></div>
 <svg class="land" viewBox="0 0 1440 470" preserveAspectRatio="none" aria-hidden="true">
 <defs><path id="page" d="M0 12 Q355 29 720 362 Q1085 29 1440 12 V470H0Z"/><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#b9eadc"/><stop offset="1" stop-color="#f5fbf7"/></linearGradient></defs>
 <use href="#page" fill="url(#fade)"/><use href="#page" y="43" fill="#a6dfd0"/><use href="#page" y="89" fill="#89d3c0"/><use href="#page" y="140" fill="#64bda9"/><use href="#page" y="199" fill="#41a793"/></svg>
 
-<figure class="preview"><img src="reading.png" alt="柚读应用的论文库、原文与中文译文并排阅读界面"></figure></section>
-<section id="reading" class="wrap">
-<div class="intro"><h2>一篇论文，逐步读深。</h2><p>下面用一项虚构的双语阅读实验，演示从速读到核对原文的过程。</p></div>
+<figure class="preview"><div class="preview-screen"><img width="2560" height="1728" src="reading.png" alt="柚读应用的论文库、原文与中文译文并排阅读界面"></div></figure></section>
+<section id="reading" class="wrap" aria-labelledby="journey">
+  <div class="intro">
+    <h2 id="journey">从一篇 PDF，到一句有出处的回答。</h2>
+    <p>把原文和译文放在一起，能更快找到证据吗？</p>
+    <small>以下用一篇虚构的论文演示阅读流程，动画已加速。</small>
+  </div>
 
-<section class="step"><div><div class="kicker">01　/　速读</div><h2>先弄懂，作者在问什么。</h2><p>用几分钟抓住问题、方法和主要发现，再决定哪些地方值得花时间。</p></div>
-<div class="scene"><div class="orb"></div><article><div class="chrome"><i></i><i></i><i></i>　速读 · 示例</div><h3>译文放在哪儿，读起来更轻松？</h3><p>研究者想知道，原文和译文并排放，能否让人更快找到支持答案的那句话。</p><div class="spread"><span>Original</span><span>中文译文</span></div></article></div></section>
-<section class="step"><div><div class="kicker">02　/　精读</div><h2>把结论放回实验里。</h2><p>顺着关键知识点细读，看看研究者比较了什么，又是怎样得出结论的。</p></div>
-<div class="scene"><div class="orb"></div><article><div class="chrome"><i></i><i></i><i></i>　精读 · 示例</div><h3>找到证据，平均快了 15 秒</h3><p>两组各 12 人，阅读材料和问题相同，只改变译文的位置。</p><div class="measure">分开窗口 <b>60 秒</b></div><div class="bar"></div><div class="measure">左右对照 <b>45 秒</b></div><div class="bar short"></div></article></div></section>
-<section class="step"><div><div class="kicker">03　/　SideChat</div><h2>有疑问，就在这一页问。</h2><p>随时调出浮动对话框，带着正在阅读的内容追问。顺着回答里的引用，找到依据。</p></div>
-<div class="scene"><div class="orb"></div><article><div class="chrome"><i></i><i></i><i></i>　SideChat · 示例</div><div class="question">更快找到证据，说明记得更牢吗？</div><p>这项实验只记录查找时间，没有测试读者过一段时间还能记住多少。</p><small>双语阅读实验　·　第 2 页</small></article></div></section>
-<section class="step"><div><div class="kicker">04　/　原中对照</div><h2>最后，听听作者的原话。</h2><p>让原文和译文同步滚动，核对实验条件和措辞。把重要的句子标出来，方便下次接着读。</p></div>
-<div class="scene"><div class="orb"></div><article><div class="chrome"><i></i><i></i><i></i>　原中对照 · 示例</div><blockquote lang="en">We measured <mark>retrieval time</mark>, not recall.</blockquote><hr><blockquote>我们测量的是<mark>查找证据所需的时间</mark>，没有测试记忆效果。</blockquote></article></div></section></section><section class="band" id="local"><div class="wrap"><div class="kicker">你的论文库</div><h2>在本机阅读，按需连接模型</h2>
+  <section class="step import">
+    <div><div class="kicker">01　/　导入论文</div>
+      <h2>拖进来，开始读。</h2>
+      <p>从访达把英文 PDF 拖进论文库，标题、作者和年份自动提取。也可以直接拖到分组里。</p></div>
+    <div class="scene">
+      <div class="orb"></div>
+      <article>
+        <div class="chrome"><i></i><i></i><i></i>论文库</div>
+        <div class="shelf"><span>全部论文</span><strong>阅读研究</strong></div>
+        <div class="slot"><span>将 PDF 拖到这里</span>
+          <div class="paper-row"><b>Reading in Two Languages</b><small>L. Chen　·　2026</small></div>
+        </div>
+      </article>
+      <div class="file" aria-hidden="true">PDF<span>＋</span></div>
+    </div>
+  </section>
+
+  <section class="step digest">
+    <div><div class="kicker">02　/　速读与精读</div>
+      <h2>先看结论，再看它怎么来的。</h2>
+      <p>生成速读，先了解作者问了什么、发现了什么。想弄清这 15 秒是怎么算出来的，再打开精读，细看实验设计和数据。</p></div>
+    <div class="scene"><div class="orb"></div>
+      <article>
+        <div class="chrome"><i></i><i></i><i></i>速读</div>
+        <h3>并排阅读，找证据平均快了 15 秒</h3>
+        <p>两组各 12 人，读同一篇论文，回答相同的问题。唯一的区别是译文放在哪儿。</p>
+        <div class="measure">分开窗口 <b>60 秒</b></div><div class="bar"></div>
+        <div class="measure">左右对照 <b>45 秒</b></div><div class="bar short"></div>
+      </article>
+    </div>
+  </section>
+
+  <section class="step compare">
+    <div><div class="kicker">03　/　双语对照</div>
+      <h2>中文读懂，英文核对。</h2>
+      <p>翻译完成后，打开原中对照。滚动任意一侧，另一侧跟着走。这里的“更快”，原文说的是找到证据所需的时间。</p></div>
+    <div class="scene"><div class="orb"></div>
+      <article>
+        <div class="chrome"><i></i><i></i><i></i>原中对照</div>
+        <div class="spread">
+          <div lang="en"><div><section><b>Methods</b><p>Each group read the same paper.</p></section><section><b>Results</b><p>Readers found the evidence <mark>15 seconds faster</mark> on average.</p></section></div></div>
+          <div><div><section><b>研究方法</b><p>两组读者阅读同一篇论文。</p></section><section><b>研究结果</b><p>读者查找证据的时间平均<mark>缩短了 15 秒</mark>。</p></section></div></div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="step ask">
+    <div><div class="kicker">04　/　SideChat</div>
+      <h2>选中一句话，直接问 AI。</h2>
+      <p>选中原文，把这句话带进 SideChat。带着上下文追问，分清实验测到了什么，哪些问题还没有答案。</p></div>
+    <div class="scene"><div class="orb"></div>
+      <article>
+        <div class="chrome"><i></i><i></i><i></i>SideChat</div>
+        <blockquote lang="en"><mark>Readers found the evidence 15 seconds faster on average.</mark></blockquote>
+        <div class="question">找得更快，说明记得更牢吗？</div>
+        <div class="response">还不能这样说。实验只测了查找时间，没有测试读者之后还能记住多少。<span class="cite">第 2 页 ↗</span></div>
+      </article>
+    </div>
+  </section>
+
+  <section class="step trace">
+    <div><div class="kicker">05　/　引用溯源</div>
+      <h2>点一下引用，回到原文。</h2>
+      <p>从回答里的引用跳到对应页，读一读前后文。重要的句子可以高亮，留到下次接着看。</p></div>
+    <div class="scene"><div class="orb"></div>
+      <article>
+        <div class="chrome"><i></i><i></i><i></i>原文<span>2 / 4</span></div>
+        <div class="excerpt" lang="en">
+          <h3>2.1　Study design</h3>
+          <p>Participants read the paper in one of two layouts.</p>
+          <mark>We measured retrieval time. We did not test delayed recall.</mark>
+        </div>
+      </article>
+      <div class="jump" aria-hidden="true">实验没有测试记忆效果。<span class="cite">第 2 页 ↗</span>
+        <svg viewBox="0 0 30 36"><path d="M3 2L4 29L11 22L17 34L23 31L17 20L27 19Z"/></svg>
+      </div>
+    </div>
+  </section>
+</section>
+<section class="band" id="local"><div class="wrap"><div class="kicker">你的论文库</div><h2>在本机阅读，按需连接模型</h2>
 <div class="features"><article><svg viewBox="0 0 64 48"><path d="M8 42V8h10v34zm16 0V8h9v34zm21 0-8-31 9-3 9 31z"/></svg><h3>整理与查找</h3>拖入 PDF，按分组整理。按 ⌘K 切换论文，按 ⌘F 在文中查找。</article>
 <article><svg viewBox="0 0 64 48"><path d="M5 39h44M14 32l5-12L39 3l9 10-20 18zM19 20l9 11"/></svg><h3>留下阅读线索</h3>用四色高亮和备注记录想法。批注保存在本机论文库，原 PDF 保持不变。</article>
 <article><svg viewBox="0 0 64 48"><rect x="14" y="19" width="35" height="25" rx="6"/><path d="M21 19v-6a10 10 0 0121 0v6M31 29v6"/></svg><h3>决定发送什么</h3>本地阅读无需密钥。开启自动建库或使用云端功能，可能向所选服务发送论文、图像或对话并产生费用。</article></div>
@@ -43,7 +120,7 @@
   <p>免费开源 · macOS 14+ · Apple&nbsp;Silicon</p>
   <p>打开 DMG，将柚读拖入「应用程序」。需要解读或翻译时，再配置自己的模型服务。</p>
   <a class="pill" href="https://github.com/creaman/YuReader/releases/latest/download/YuReader.dmg">下载 YuReader</a>
-  <div class="release-meta"></div>
+  <div class="release-meta"><span class="version"></span><span class="downloads"></span></div>
   <div class="release-links">
     <a href="https://github.com/creaman/YuReader/releases/latest">查看发行说明</a>
     <a href="https://github.com/creaman/YuReader/releases/latest/download/YuReader.dmg.sha256">SHA-256 校验文件</a>
@@ -55,29 +132,67 @@
 
 <script>
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
-const layers = [...document.querySelectorAll('.land,.preview,.scene')]
+const hero = document.querySelector('.hero')
+const scenes = [...document.querySelectorAll('.scene')]
+const clamp = n => Math.min(1, Math.max(0, n))
 let pending = false
 function render() {
   pending = false
-  for (const layer of layers) {
-    const box = layer.parentElement.getBoundingClientRect()
-    const delta = (innerHeight - box.height) / 2 - box.top
-    const offset = Math.max(-1,Math.min(1,delta / innerHeight))
-    layer.style.setProperty('--shift',motion.matches ? '0px' : offset * 52 + 'px')
-    layer.classList.toggle('inview', box.top < innerHeight * .84 && box.bottom > 0)
-  }
+  const height = innerHeight
+  const top = hero.getBoundingClientRect().top
+  const boxes = scenes.map(scene => scene.getBoundingClientRect())
+  hero.style.setProperty('--shift', motion.matches ? '0px' : clamp(-top / height) * 84 + 'px')
+  scenes.forEach((scene, i) => {
+    const box = boxes[i]
+    const offset = (box.top + box.height / 2 - height / 2) / height
+    scene.style.setProperty('--shift', motion.matches ? '0px' : (clamp(offset + .5) - .5) * 112 + 'px')
+    // Start each short sequence when its content is visible. Replay on returning.
+    if (box.top < height - Math.min(height, box.height) * .52 && box.bottom > 0)
+      scene.classList.add('playing')
+    else if (box.bottom < 0 || box.top > height)
+      scene.classList.remove('playing')
+  })
 }
 function schedule() {
   if (!pending) requestAnimationFrame(render)
   pending = true
 }
-for (const event of ['load','resize','scroll']) addEventListener(event,schedule,{passive:true})
-motion.addEventListener('change',schedule)
+for (const event of ['load','resize','scroll','pageshow']) addEventListener(event,schedule,{passive:true})
+motion.addEventListener('change', schedule)
+document.documentElement.classList.add('enhanced')
 render()
+const releasesAPI = 'https://api.github.com/repos/creaman/YuReader/releases'
+const requestOptions = {credentials: 'omit', referrerPolicy: 'no-referrer'}
+
+async function showDownloads() {
+  const signal = AbortSignal.timeout(10000)
+  let total = 0
+  let found = false
+  for (let page = 1; ; page++) {
+    const response = await fetch(releasesAPI + '?per_page=100&page=' + page, {...requestOptions, signal})
+    if (!response.ok) return
+    const releases = await response.json()
+    if (!Array.isArray(releases)) return
+    for (const release of releases) {
+      if (release.draft) continue
+      for (const asset of release.assets) {
+        if (asset.state !== 'uploaded' || !/\.dmg$/i.test(asset.name)) continue
+        if (!Number.isSafeInteger(asset.download_count) || asset.download_count < 0) return
+        total += asset.download_count
+        found = true
+      }
+    }
+    if (releases.length < 100) break
+  }
+  if (!found) return
+  for (const label of document.querySelectorAll('.downloads')) {
+    label.textContent = '累计下载 ' + total.toLocaleString('zh-CN') + ' 次'
+    label.title = 'GitHub 各公开版本现有 DMG 附件的下载次数，已删除的附件不计入'
+  }
+}
+
 async function showReleaseInfo() {
-  const response = await fetch('https://api.github.com/repos/creaman/YuReader/releases/latest', {
-    credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(6000)
-  })
+  const response = await fetch(releasesAPI + '/latest', {...requestOptions, signal: AbortSignal.timeout(6000)})
   if (!response.ok) return
   const release = await response.json()
   if (release.draft || release.prerelease || !Array.isArray(release.assets)) return
@@ -86,10 +201,11 @@ async function showReleaseInfo() {
   if (!tag || !Number.isSafeInteger(dmg?.size) || dmg.size <= 0) return
   const version = tag[2] ? tag[1] + ' (Build ' + tag[2] + ')' : tag[1]
   const size = (dmg.size / 1000000).toLocaleString('zh-CN', {maximumFractionDigits: 1})
-  for (const label of document.querySelectorAll('.release-meta')) {
+  for (const label of document.querySelectorAll('.release-meta .version')) {
     label.textContent = '版本 ' + version + ' · ' + size + ' MB'
   }
 }
-// Download links work independently of this optional request.
+// Download links work independently of these optional requests.
 showReleaseInfo().catch(() => {})
+showDownloads().catch(() => {})
 </script></body></html>
