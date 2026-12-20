@@ -12,7 +12,11 @@
 <div class="tag">Apple Silicon　 ·　 macOS 14+</div>
 <h1>读懂论文，<em>从一个问题开始。</em></h1>
 <p>先抓住大意，再读懂细节。<br>有疑问，随时回到原文。</p>
-<div class="hero-actions"><a class="pill" href="https://github.com/creaman/YuReader/releases/latest/download/YuReader.dmg">下载 YuReader 1.0.0</a><a class="quiet" href="https://github.com/creaman/YuReader">查看源码与文档 ↗</a></div>
+<div class="hero-actions">
+  <a class="pill" href="https://github.com/creaman/YuReader/releases/latest/download/YuReader.dmg">下载 YuReader</a>
+  <a class="quiet" href="https://github.com/creaman/YuReader">查看源码与文档 ↗</a>
+</div>
+<div class="release-meta" aria-live="polite"></div>
 <svg class="land" viewBox="0 0 1440 470" preserveAspectRatio="none" aria-hidden="true">
 <defs><path id="page" d="M0 12 Q355 29 720 362 Q1085 29 1440 12 V470H0Z"/><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#b9eadc"/><stop offset="1" stop-color="#f5fbf7"/></linearGradient></defs>
 <use href="#page" fill="url(#fade)"/><use href="#page" y="43" fill="#a6dfd0"/><use href="#page" y="89" fill="#89d3c0"/><use href="#page" y="140" fill="#64bda9"/><use href="#page" y="199" fill="#41a793"/></svg>
@@ -33,7 +37,20 @@
 <article><svg viewBox="0 0 64 48"><path d="M5 39h44M14 32l5-12L39 3l9 10-20 18zM19 20l9 11"/></svg><h3>留下阅读线索</h3>用四色高亮和备注记录想法。批注保存在本机论文库，原 PDF 保持不变。</article>
 <article><svg viewBox="0 0 64 48"><rect x="14" y="19" width="35" height="25" rx="6"/><path d="M21 19v-6a10 10 0 0121 0v6M31 29v6"/></svg><h3>决定发送什么</h3>本地阅读无需密钥。开启自动建库或使用云端功能，可能向所选服务发送论文、图像或对话并产生费用。</article></div>
 <a href="privacy.html">阅读隐私说明 ↗</a></div></section>
-<section class="wrap end" id="release"><img src="icon.png" width="88" alt=""><h2>柚读 YuReader</h2><p>1.0.0　免费开源</p><p>macOS 14 或更高版本 · Apple Silicon</p><p>打开 DMG，将柚读拖入「应用程序」。需要解读或翻译时，再配置自己的模型服务。</p><p><a class="pill" href="https://github.com/creaman/YuReader/releases/latest/download/YuReader.dmg">下载 YuReader 1.0.0 ↗</a></p><p><a href="https://github.com/creaman/YuReader/releases/latest">查看发行说明</a> · <a href="https://github.com/creaman/YuReader/releases/latest/download/YuReader.dmg.sha256">SHA-256 校验文件</a> · <a href="https://github.com/creaman/YuReader">获取源码与构建指南</a></p><a href="licenses.html">开源许可与致谢 ↗</a></section>
+<section class="wrap end" id="release">
+  <img src="icon.png" width="88" alt="">
+  <h2>柚读 YuReader</h2>
+  <p>免费开源 · macOS 14+ · Apple&nbsp;Silicon</p>
+  <p>打开 DMG，将柚读拖入「应用程序」。需要解读或翻译时，再配置自己的模型服务。</p>
+  <a class="pill" href="https://github.com/creaman/YuReader/releases/latest/download/YuReader.dmg">下载 YuReader</a>
+  <div class="release-meta"></div>
+  <div class="release-links">
+    <a href="https://github.com/creaman/YuReader/releases/latest">查看发行说明</a>
+    <a href="https://github.com/creaman/YuReader/releases/latest/download/YuReader.dmg.sha256">SHA-256 校验文件</a>
+    <a href="https://github.com/creaman/YuReader">源码与构建指南</a>
+    <a href="licenses.html">开源许可与致谢</a>
+  </div>
+</section>
 </main><footer>© 2026 Hangzhou Xueyou Technology Co., Ltd.　·　Creaman Xu　·　<a href="contact.html">反馈与安全</a></footer>
 
 <script>
@@ -57,4 +74,22 @@ function schedule() {
 for (const event of ['load','resize','scroll']) addEventListener(event,schedule,{passive:true})
 motion.addEventListener('change',schedule)
 render()
+async function showReleaseInfo() {
+  const response = await fetch('https://api.github.com/repos/creaman/YuReader/releases/latest', {
+    credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(6000)
+  })
+  if (!response.ok) return
+  const release = await response.json()
+  if (release.draft || release.prerelease || !Array.isArray(release.assets)) return
+  const tag = /^v?(\d+\.\d+\.\d+)(?:-build\.(\d+))?$/.exec(release.tag_name)
+  const dmg = release.assets.find(asset => asset.name === 'YuReader.dmg' && asset.state === 'uploaded')
+  if (!tag || !Number.isSafeInteger(dmg?.size) || dmg.size <= 0) return
+  const version = tag[2] ? tag[1] + ' (Build ' + tag[2] + ')' : tag[1]
+  const size = (dmg.size / 1000000).toLocaleString('zh-CN', {maximumFractionDigits: 1})
+  for (const label of document.querySelectorAll('.release-meta')) {
+    label.textContent = '版本 ' + version + ' · ' + size + ' MB'
+  }
+}
+// Download links work independently of this optional request.
+showReleaseInfo().catch(() => {})
 </script></body></html>
