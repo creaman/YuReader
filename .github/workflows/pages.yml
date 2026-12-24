@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths:
       - 'Website/**'
-      - 'Docs/images/reading.png'
+      - 'Docs/images/*.png'
       - 'Docs/ComponentSources.tsv'
       - 'Resources/*Licenses.txt'
       - 'LICENSE'

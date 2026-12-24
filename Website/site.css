@@ -25,12 +25,12 @@ img{display:block;max-width:100%;height:auto}
 a,button{touch-action:manipulation}
 #bar{position:fixed;inset:0 0 auto;z-index:20;transition:background-color .35s,border-color .35s}
 #bar.stuck,#bar.open{background:var(--pane);backdrop-filter:blur(23px);-webkit-backdrop-filter:blur(23px)}
-.navbar,.brand,.utilities,nav,.source,.actions,.primary,.secondary,.demo-footer,.demo-footer button,.links,footer .wrap,.tabs,.chrome,.paper-top,.controls,.system,.scene-bottom,.title-row{display:flex;align-items:center}
+.navbar,.brand,.utilities,nav,.source,.actions,.primary,.secondary,.links,footer .wrap,.controls,.system,.scene-bottom{display:flex;align-items:center}
 .navbar{height:var(--head);justify-content:space-between;position:relative;border-bottom:1px solid var(--rule)}
 .brand{gap:10px;line-height:1}
 .brand strong{font-size:1.36rem;letter-spacing:-.025em;font-weight:660}
 .brand img{width:34px}
-[data-theme=dark] .brand img,#bar.cinema .brand img{filter:brightness(1.6)}
+[data-theme=dark] .brand img{filter:brightness(1.6)}
 nav{height:100%;gap:clamp(32px,3.7vw,75px);position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
 nav a{position:relative;font-size:.924rem;height:100%;display:grid;place-items:center;font-weight:490;color:var(--copy);letter-spacing:.018em}
 nav a[aria-current]{color:var(--accent);font-weight:600}
@@ -105,7 +105,7 @@ h1{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;line-height:1.07;font
 @media(max-width:1020px){
  :root{--head:72px;--frame:91%}nav{gap:22px}nav a{font-size:.9rem}.utilities{gap:12px}
  .scene-copy p{font-size:.97rem}.actions{gap:10px}.actions a{height:46px;font-size:.9rem;padding:0 16px}
- .strip p br{display:none}.strip p{font-size:.956rem}.privacy-grid{gap:3%}
+ .privacy-grid{gap:3%}
  footer .wrap{flex-direction:column-reverse}
 }
 @media(max-width:760px){
@@ -136,15 +136,3 @@ h1{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;line-height:1.07;font
 @media(prefers-reduced-motion:reduce){
  html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}
 }
-
-.discover{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:7vw;padding:clamp(64px,10vw,160px) 0}
-.discover h2{font-size:clamp(32px,4vw,64px);letter-spacing:-.045em;margin-top:16px}
-.discover p{color:var(--copy);line-height:1.85;font-size:clamp(16px,1.22vw,20px);margin:1em 0}
-.discover figure{padding:clamp(24px,3vw,52px);margin:0;background:linear-gradient(142deg,var(--surface),var(--base));border:1px solid var(--rule);border-radius:27px;box-shadow:0 22px 60px #143d3410}
-.discover figcaption{font-size:clamp(21px,2.2vw,36px);font-weight:620;line-height:1.18;letter-spacing:-.03em;margin:28px 0 12px}
-.lookup{display:flex;align-items:center;gap:10px;font:16px ui-monospace,monospace;background:var(--base);padding:12px 16px;border-radius:12px}
-.lookup svg{width:19px;fill:none;stroke:currentColor;stroke-width:2}
-.discover small{color:var(--copy);font-size:15px}
-.discover a,.discover .eyebrow{font-size:15px;font-weight:600;color:var(--accent)}
-.discover a:hover{color:var(--ink)}
-@media(max-width:800px){.discover{grid-template-columns:1fr}}

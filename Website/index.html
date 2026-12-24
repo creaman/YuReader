@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="柚读 YuReader 是为 Mac 打造的开源 AI 论文阅读器。双语对照读英文 PDF，选中原句问 AI，点击引用回到原文。">
+<meta name="description" content="柚读 YuReader 是为 Mac 打造的开源 AI 论文阅读器。检索 arXiv、关注研究领域、对照中英文 PDF 阅读，从解读和问答中的引用回到原文。">
 <title>柚读 YuReader · 开源 AI 论文阅读器</title>
 <link rel="icon" href="assets/icon.png">
 <script>try{if((localStorage.getItem('yu-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark':'light'))==='dark')document.documentElement.dataset.theme='dark'}catch{}</script>
@@ -21,9 +21,7 @@
 <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .65C5.61.65.44 5.83.44 12.22c0 5.11 3.31 9.45 7.91 10.98.58.11.79-.25.79-.55v-2.16c-3.22.7-3.9-1.36-3.9-1.36-.52-1.34-1.28-1.7-1.28-1.7-1.05-.72.08-.7.08-.7 1.17.08 1.78 1.19 1.78 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.41-1.26.74-1.55-2.57-.29-5.27-1.28-5.27-5.72 0-1.26.45-2.3 1.19-3.11-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.18 1.19a11.05 11.05 0 0 1 5.8 0c2.21-1.5 3.18-1.19 3.18-1.19.63 1.59.23 2.77.11 3.06a4.47 4.47 0 0 1 1.19 3.11c0 4.45-2.71 5.42-5.29 5.71.42.36.79 1.06.79 2.14v3.2c0 .31.21.67.8.55a11.56 11.56 0 0 0 7.9-10.98C23.56 5.83 18.39.65 12 .65Z"/></symbol>
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.7 13.4A9 9 0 0 1 10.6 3.2a9 9 0 1 0 10.1 10.2Z"/><path d="M17.6 2.8v4.6m-2.3-2.3h4.6"/></symbol>
 <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.4"/><path d="M12 1v2.8M12 20.2V23M1 12h2.8m16.4 0H23M4.2 4.2l2 2m11.6 11.6 2 2m0-15.6-2 2M6.2 17.8l-2 2"/></symbol>
-<symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path fill="currentColor" stroke="none" d="M9.7 8.7q0-1 .94-.49l5.31 3.23q.96.6 0 1.14l-5.31 3.21q-.94.52-.94-.5Z"/></symbol>
 <symbol id="i-pause" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M10 9v6m4-6v6" stroke-width="2.3"/></symbol>
-<symbol id="i-expand" viewBox="0 0 24 24"><path d="M3.5 9V4H9m11.5 5V4H15m5.5 11v5H15M3.5 15v5H9"/></symbol>
 <symbol id="i-map" viewBox="0 0 24 24"><g stroke-width="1.4"><ellipse cx="12" cy="12" rx="11" ry="5" transform="rotate(47 12 12)"/><ellipse cx="12" cy="12" rx="11" ry="5" transform="rotate(-47 12 12)"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></g></symbol>
 <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C9.6 4.8 6.6 4 2 4v14c4.6 0 7.6.8 10 2.5 2.4-1.7 5.4-2.5 10-2.5V4c-4.6 0-7.6.8-10 2.5Zm0 0v14" stroke-width="1.5"/></symbol>
 <symbol id="i-chip" viewBox="0 0 24 24"><rect x="4.4" y="4.4" width="15.2" height="15.2" rx="3"/><path d="M9 9h6v6H9zM8 4V1m4 3V1m4 3V1M8 23v-3m4 3v-3m4 3v-3M1 8h3m-3 4h3m-3 4h3m16-8h3m-3 4h3m-3 4h3" stroke-width="1.4"/></symbol>
@@ -33,7 +31,7 @@
  <div class="wrap navbar">
   <a class="brand" href="#home"><img src="assets/mark.svg" alt="" width="43" height="40"><strong>柚读</strong></a>
   <nav aria-label="主导航" id="nav">
-    <a href="#home" aria-current="location">概览</a><a href="#experience">阅读体验</a><a href="#discover">论文发现</a><a href="#privacy">数据隐私</a><a href="#faq">常见问题</a>
+    <a href="#home" aria-current="location">概览</a><a href="#experience">论文发现</a><a href="#reading">阅读体验</a><a href="#privacy">数据隐私</a><a href="#faq">常见问题</a>
   </nav>
   <div class="utilities">
    <button class="theme-toggle" aria-label="切换至深色模式"><svg class="night"><use href="#i-moon"/></svg><svg class="day"><use href="#i-sun"/></svg></button>
@@ -50,20 +48,20 @@
    <div class="scene-copy">
     <div class="opener">
      <h1 id="main-title">YuReader</h1>
-     <p>为 Mac 打造的开源 AI 论文阅读器。<br>检索 arXiv，双语对照，按引用定位原文。</p>
+     <p>为 Mac 打造的开源 AI 论文阅读器。<br>检索 arXiv，关注研究方向，双语对照阅读。</p>
      <div class="actions">
       <a class="primary" href="https://github.com/creaman/YuReader/releases/latest/download/YuReader.dmg"><svg aria-hidden="true"><use href="#i-apple"/></svg>下载 Mac 版</a>
-      <a class="secondary" id="watch" href="#experience"><svg aria-hidden="true"><use href="#i-play"/></svg>观看演示</a>
+      <a class="secondary" id="watch" href="#experience"><svg aria-hidden="true"><use href="#i-book"/></svg>浏览功能</a>
      </div>
     </div>
     <div class="chapter" aria-hidden="true">
-     <h2>两种语言，<br>同一页。</h2>
-     <p>读译文时，原文就在身旁。<br>滚动任意一侧，另一侧同步跟随。</p>
+     <h2>发现论文，<br>读懂论文。</h2>
+     <p>从摘要了解研究问题，沿着引用回到原文。<br>检索、精读和核对数据，都在同一个窗口。</p>
     </div>
    </div>
    <div class="scene-bottom wrap">
     <span class="system"><svg aria-hidden="true"><use href="#i-chip"/></svg>macOS 14+<i></i>Apple Silicon</span>
-    <a class="scroll-cue" href="#experience" aria-label="向下浏览阅读体验"><span></span></a>
+    <a class="scroll-cue" href="#experience" aria-label="向下浏览论文搜索与阅读"><span></span></a>
     <div class="controls" role="group" aria-label="主视觉">
      <button data-form="0" aria-label="文献网络" title="文献网络" aria-pressed="true"><svg><use href="#i-map"/></svg></button>
      <button data-form="1" aria-label="展开书页" title="展开书页" aria-pressed="false"><svg><use href="#i-book"/></svg></button>
@@ -72,69 +70,63 @@
    </div>
   </div>
  </section>
- <section class="reader" id="experience" aria-label="阅读体验">
-  <div class="cinema-screen">
-   <div class="raster"></div>
-   <canvas id="ribbons" aria-hidden="true"></canvas>
-   <div class="wrap demo-stage">
-    <div class="live-scene">
-     <div class="intro" aria-live="polite">
-      <div class="object"><img alt="" width="640" height="440" src="assets/bilingual.png"></div>
-      <h2>原文与译文，<br>同步阅读。</h2>
-      <p>对照原文，确认实验测量的指标和比较基准。</p>
+ <section class="tour" id="experience" aria-label="柚读使用流程">
+  <div class="wrap sequence">
+   <div class="steps">
+    <article id="discovery">
+     <div class="copy">
+      <span>01　/　论文搜索</span>
+      <h2>先看摘要，再下载</h2>
+      <p>输入「混合检索」，柚读用你配置的模型生成英文检索词，在 arXiv 查找论文。对照中英文摘要，选好分组，再把 PDF 加入论文库。</p>
+      <p>按标题、作者、分类或 arXiv ID 检索。也可以浏览 Hugging Face Daily Papers 收录的 AI 论文。</p>
      </div>
-  <div class="showcase">
-   <div class="window" role="tabpanel" id="demo" aria-labelledby="tab0">
-    <div class="chrome"><div class="traffic"><i></i><i></i><i></i></div><b>Reading in Two Languages</b><span>示例论文</span><button type="button" class="show-methods" aria-expanded="false">看方法</button></div>
-    <div class="spread">
-     <article lang="en" class="paper">
-      <div class="paper-top">READING RESEARCH <span>02</span></div>
-      <h3>Reading in Two Languages</h3>
-      <h4>Methods</h4>
-      <p>Two groups of 12 read the same paper, either side by side or in separate windows.</p>
-      <h4>Results</h4>
-      <p><mark class="find">With both texts side by side, readers found the evidence 15 seconds faster on average.</mark> <mark class="mean">Mean search time fell from 60 to 45 seconds.</mark></p>
-      <p><mark class="recall">We measured retrieval time. We did not test delayed recall.</mark></p>
-     </article>
-     <article id="demo-side"></article>
-    </div>
+     <a class="shot" href="../Docs/images/discovery.png" aria-label="放大查看论文搜索界面"><img src="../Docs/images/discovery.png" width="1320" height="825" alt="论文搜索 · 先看摘要，再下载"></a>
+    </article>
+    <article id="following">
+     <div class="copy">
+      <span>02　/　领域关注</span>
+      <h2>跟进一个研究方向</h2>
+      <p>把检索条件保存为关注主题。下次打开「我的关注」，刷新列表，即可按提交时间查看新论文。</p>
+      <p>同一篇论文只列一次。读过摘要后，其他主题下的已读状态也会同步。</p>
+     </div>
+     <a class="shot" href="../Docs/images/following.png" aria-label="放大查看领域关注界面"><img src="../Docs/images/following.png" width="1320" height="825" alt="领域关注 · 跟进一个研究方向"></a>
+    </article>
+    <article id="reading">
+     <div class="copy">
+      <span>03　/　双语阅读</span>
+      <h2>对照原文读译文</h2>
+      <p>原文与中文 PDF 并排显示。滚动任意一侧，另一侧同步跟随。核对图表或公式时，可以暂时解除联动。</p>
+      <p>选中文字即可高亮或添加备注。批注保存在本机，不改动原始 PDF。</p>
+     </div>
+     <a class="shot" href="../Docs/images/reading.png" aria-label="放大查看双语阅读界面"><img src="../Docs/images/reading.png" width="1320" height="825" alt="双语阅读 · 对照原文读译文"></a>
+    </article>
+    <article id="explainer">
+     <div class="copy">
+      <span>04　/　速读与精读</span>
+      <h2>从研究问题读到实验设计</h2>
+      <p>速读概括研究问题、方法和主要结论。精读按知识点展开，说明实验如何设计、比较了哪些方法，以及结论适用的条件。</p>
+      <p>在两种解读间切换，点击引用，回到 PDF 查看上下文。</p>
+     </div>
+     <a class="shot" href="../Docs/images/explainer.png" aria-label="放大查看速读与精读界面"><img src="../Docs/images/explainer.png" width="1320" height="825" alt="速读与精读 · 从研究问题读到实验设计"></a>
+    </article>
+    <article id="sidechat">
+     <div class="copy">
+      <span>05　/　SideChat</span>
+      <h2>核对每个数字的出处</h2>
+      <p>“多命中了多少？”选中实验结果提问，再点击回答中的引用，回到原文核对样本数、比较基准和统计口径。</p>
+      <p>阅读参考文献时，柚读优先在本地论文库查找。未收录的论文可转到 arXiv 检索。</p>
+     </div>
+     <a class="shot" href="../Docs/images/sidechat.png" aria-label="放大查看 SideChat 界面"><img src="../Docs/images/sidechat.png" width="1320" height="825" alt="SideChat · 核对每个数字的出处"></a>
+    </article>
+   </div>
+   <div class="stage">
+    <div class="frames"></div>
+    <div class="caption"><span>应用实图 · 内容与数据为演示示例</span><div class="markers" role="group" aria-label="选择界面"></div></div>
    </div>
   </div>
-
-    </div>
-    <div class="timeline">
-  <div class="tabs" role="tablist" aria-label="演示步骤">
-    <button role="tab" aria-selected="true" id="tab0" aria-controls="demo">双语对照</button><button role="tab" aria-selected="false" id="tab1" aria-controls="demo">AI 解读</button><button role="tab" aria-selected="false" id="tab2" aria-controls="demo">随文问答</button><button role="tab" aria-selected="false" id="tab3" aria-controls="demo">引用溯源</button>
-  </div>
-  <div class="demo-footer">
-   <button class="play-demo"><svg><use href="#i-play"/></svg><span>播放演示</span></button>
-   <div class="timer" aria-hidden="true"><i></i></div>
-   <button class="zoom"><svg><use href="#i-expand"/></svg>查看应用实图</button>
-  </div>
-    </div>
-    <p class="disclaimer">虚构论文与预设问答，仅作阅读演示。</p>
-   </div>
-  </div>
-  <dialog aria-label="柚读应用实图">
-   <form method="dialog"><button aria-label="关闭实图" autofocus>×</button></form>
-   <div class="imagebox"><img loading="lazy" role="button" tabindex="0" aria-label="放大或还原应用实图" aria-pressed="false" src="assets/reading.png" width="2560" height="1728" alt="柚读应用实图，左侧是本机论文库，右侧为英文原文与中文译文并排阅读"></div>
-  </dialog>
+  <p class="mobile-note">应用实图 · 内容与数据为演示示例</p>
  </section>
- <section id="discover" class="wrap discover" aria-labelledby="find-heading">
-  <div>
-   <span class="eyebrow">arXiv　/　论文发现</span>
-   <h2 id="find-heading">从检索到入库</h2>
-   <p>按标题、作者、分类或 arXiv 编号查找论文。中文检索词可由你配置的模型转换为英文。查看摘要后，直接下载指定版本的 PDF。</p>
-   <p>关注一个主题，按提交或修订时间浏览结果。已读状态在本机保存。AI 热门论文来自 Hugging Face Daily Papers。</p>
-  </div>
-  <figure aria-label="按编号检索 Adam 论文的示例">
-   <div class="lookup"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>1412.6980</div>
-   <figcaption>Adam: A Method for Stochastic Optimization</figcaption>
-   <small>Diederik P. Kingma · Jimmy Ba</small>
-   <p>Adam 利用梯度的一阶矩和二阶原点矩估计，为各参数调整学习率。</p>
-   <a href="https://arxiv.org/abs/1412.6980" rel="noreferrer">在 arXiv 查看原文 ↗</a>
-  </figure>
- </section>
+ <dialog id="zoom" aria-label="应用截图"><button aria-label="关闭大图" autofocus>×</button><img alt=""></dialog>
  <section id="privacy" class="privacy">
   <div class="local-line" aria-hidden="true"><svg viewBox="0 0 1440 370" preserveAspectRatio="none">
     <defs><linearGradient id="current" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#8ae9cc"/><stop offset=".57" stop-color="#118772"/><stop offset=".8" stop-color="#ffab36"/><stop offset="1" stop-color="#adeedd"/></linearGradient></defs>
@@ -143,10 +135,10 @@
     <use href="#route" class="running"/>
    </svg></div>
   <div class="wrap privacy-grid">
-   <h2>论文库，<br>留在你的 Mac 上。</h2>
+   <h2>论文库保存在<br>你的 Mac 上。</h2>
    <div>
     <p>把 PDF 拖进柚读，自动提取标题、作者和年份。用分组整理文献，按 ⌘K 切换论文。四色高亮和备注都存在本机，原文件保持不变。</p>
-    <p>离线阅读无需密钥。翻译、解读、问答或自动建库可能将论文内容、图像或对话发送给你选定的模型服务，并产生费用。</p>
+    <p>检索和刷新关注时，查询会发送到 arXiv。中文检索与摘要翻译会调用你配置的解读模型。翻译、解读、问答或自动建库可能将论文内容、图像或对话发送给你选定的模型服务，并产生费用。</p>
     <a class="inline" href="privacy.html">查看隐私与数据安全说明</a>
    </div>
   </div>
@@ -157,6 +149,7 @@
    <details><summary>我的 Mac 可以使用柚读吗？</summary><p>柚读支持搭载 Apple Silicon 芯片、运行 macOS 14 或更高版本的 Mac。打开屏幕左上角的苹果菜单，在「关于本机」里可以查看芯片和系统版本。</p></details>
    <details><summary>如何安装柚读？</summary><p>下载 YuReader.dmg，打开后将柚读拖入「应用程序」。首次打开后，把英文 PDF 拖进论文库就能开始阅读。也可以在 <a href="https://github.com/creaman/YuReader/releases/latest">GitHub 发行页</a>查看版本说明和校验文件。</p></details>
    <details><summary>柚读免费吗？是否需要配置模型？</summary><p>柚读免费开源，无需注册。本地阅读、批注及英文检索无需模型。中文检索和摘要翻译需要解读模型。使用翻译、解读和问答前，请在设置中配置自己的模型服务，相关费用由服务商收取。</p></details>
+   <details><summary>关注主题后会自动联网吗？</summary><p>新建或修改检索条件时，柚读会获取最近提交的 20 篇论文。此后由你手动刷新，或在列表底部加载更早的论文。取消关注不会删除已入库的 PDF。</p></details>
    <details><summary>能离线查看之前的翻译和笔记吗？</summary><p>可以。已经保存的译文、解读、高亮和备注都能在本机查看。若想全程离线，请关闭自动建库和在线功能，并先取消未完成的联网任务。</p></details>
    <details><summary>如何确认 AI 回答的出处？</summary><p>点击回答中的页码引用，跳回原文核对上下文。模型可能误读数据、公式或图表，重要结论建议对照原文确认。</p></details>
   </div>

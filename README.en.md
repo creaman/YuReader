@@ -4,9 +4,7 @@
 
 [Website](https://yureader.xueqiusoft.com/) · [中文](README.md) · [User guide](Docs/GUIDE.md) · [Build](Docs/BUILD.md) · [Privacy](Docs/PRIVACY.md) · [Third-party notices](Docs/THIRD_PARTY.md)
 
-A native macOS paper reader for Apple Silicon. Skim a paper, read the Chinese translation beside the original, then follow citations back to the PDF. The interface and detailed guides are in Chinese.
-
-Search arXiv by title, author, category or ID. Review abstracts, follow topics and add versioned PDFs to your library. Citation previews check the local library first. Chinese queries and abstract translation use your configured reading model.
+YuReader is an open-source macOS app for finding papers on arXiv and reading them in Chinese alongside the original PDF. Search, follow topics and trace answers back to cited passages in one window. The interface and guides are in Chinese.
 
 ## Get YuReader
 
@@ -14,16 +12,47 @@ Download the signed `YuReader.dmg` and checksum from [GitHub Releases](https://g
 
 Finish pending tasks and back up your library before upgrading. Version 1.1 can restore 1.0 backups. New backups include followed topics and require a reader that supports the new format.
 
-![Original and Chinese PDFs in YuReader, using a purpose-written example](Docs/images/reading.png)
+## From search to source
 
-## First session
+These screenshots show the macOS app with a fictional paper, sample search results and simulated data.
 
-1. Drop a PDF into the library. Press ⌘K to switch papers and ⌘F to find text. Select text to highlight or leave a comment. Reading and annotation work offline.
-2. For AI features, open Settings with ⌘, and choose OpenAI, Alibaba Cloud Bailian, DeepSeek or a custom OpenAI-compatible service under 模型服务. Verify the endpoint and enter your API key. Choose, test and save models under 模型分配. Your provider may charge for usage.
-3. Choose 速读 for a short overview or 精读 for a detailed explanation. Ask SideChat about a selection and follow its citations. Choose 仅当前论文 to restrict retrieval to this paper.
-4. Choose 翻译 for a translated PDF. Install the optional components when prompted. Scans may need 高级文档解析 for OCR.
+### Search arXiv
 
-Online services may receive text, images, questions and context. Check automatic indexing and provider terms before importing sensitive documents. Verify equations, quantities and claims against the original.
+Search by title, author, category or arXiv ID. YuReader can translate a Chinese query into English and show a Chinese translation below the original abstract. Choose a group to save the PDF, or browse AI papers from Hugging Face Daily Papers.
+
+![Search arXiv](Docs/images/discovery.png)
+
+### Follow a research topic
+
+Save a search or follow an arXiv category. Refresh the feed to see recent submissions, then filter by unread status. A paper that matches several topics appears once in the combined feed.
+
+![Follow a research topic](Docs/images/following.png)
+
+### Read the original and the translation together
+
+Install the translation component when prompted. Advanced document parsing is available for scanned papers. Scroll both PDFs together, or unlink them to keep a figure in view while reading the discussion. Highlights and comments stay on your Mac without changing the original file.
+
+![Read the original and the translation together](Docs/images/reading.png)
+
+### Move from an overview to the experiment
+
+Start with the research question and main findings. Switch to a detailed explanation to examine the method, baselines and limitations. Follow a citation to check the surrounding text in the PDF.
+
+![Move from an overview to the experiment](Docs/images/explainer.png)
+
+### Check a claim with SideChat
+
+Select a passage and ask about the result. In this example, 78 hits versus 71 across 100 queries means a difference of seven percentage points. Follow the citation to verify the numbers. Choose 仅当前论文 to restrict retrieval to the open paper.
+
+Follow an internal citation to its bibliography entry. For supported external references, YuReader checks the local library first and offers an arXiv search.
+
+![Check a claim with SideChat](Docs/images/sidechat.png)
+
+## Local reading and model services
+
+Drag a PDF into your library and press ⌘K to switch papers or ⌘F to find text. Local reading, annotations and English arXiv searches require no model key. Search and topic refresh need a network connection.
+
+Open Settings (⌘,) to configure OpenAI, Alibaba Cloud Model Studio, DeepSeek or a compatible endpoint. Assign a reading model for Chinese queries and abstract translation. Online features may send text, images or questions to your provider and incur charges. Review automatic indexing before importing sensitive documents. Check numbers and formulas against the original.
 
 ## Build from source
 
