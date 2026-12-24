@@ -10,6 +10,11 @@ import CryptoKit
     static let indexFile = Library.papers.appendingPathComponent("papers.json")
     @Published var prefs = Library.load(prefsFile, fallback: Preferences())
     @Published var papers = [Paper]()
+    lazy var discovery = DiscoverySession()
+    @Published var discovering = false
+    @Published var inspectingReference = false
+    var libraryColumns = NavigationSplitViewVisibility.automatic
+    let download = PaperTransfer()
     var transferring = false
     private var libraryBlocked = false
     @Published var infoDraft:InfoDraft?
@@ -18,7 +23,13 @@ import CryptoKit
     @Published var current: String?
     @Published var briefNotes:[Note] = []
     @Published var deepNotes:[Note] = []
-    private(set) var readingSection=0
+    private var briefPosition:ArticleBookmark?
+    private var deepPosition:ArticleBookmark?
+    var bookmark:ArticleBookmark? {
+        get { quickSelected ? briefPosition : deepPosition }
+        set { if quickSelected { briefPosition=newValue } else { deepPosition=newValue } }
+    }
+    @Published private(set) var readingSection=0
     private(set) var sectionFraction:Double=0
     @Published private(set) var readingRevision=0
     let find=PDFSearch()
@@ -36,13 +47,16 @@ import CryptoKit
         rightActive=view===second
         remember(delayed:true)
     }
-    func recordSection(_ index:Int, fraction:Double) {
+    func recordSection(_ index:Int, fraction:Double, folds:[Int]?=nil, block:Int?=nil, offset:Double?=nil) {
         guard notes.indices.contains(index),fraction.isFinite else {return}
-        readingSection=index
+        if readingSection != index { readingSection=index }
         sectionFraction=min(1,max(0,fraction))
+        bookmark=ArticleBookmark(section:index,fraction:sectionFraction,folds:folds,block:block,offset:offset)
         remember(delayed:true)
     }
     private func restoreSection(_ saved:ReadingPlace) {
+        briefPosition=saved.briefPosition
+        deepPosition=saved.deepPosition
         let valid=saved.quick==quickSelected && notes.indices.contains(saved.section)
         readingSection=valid ? saved.section:0
         sectionFraction=valid ? saved.sectionFraction:0
@@ -56,6 +70,9 @@ import CryptoKit
     var dual: Bool { mode == .comparison }
     @Published private var notesExpanded = true
     var complete: Bool { !notes.isEmpty && notes.count == notes.first?.topicCount }
+    @Published var articleSize = min(22,max(14,UserDefaults.standard.object(forKey:"article.size") as? Int ?? 16)) {
+        didSet { UserDefaults.standard.set(articleSize,forKey:"article.size") }
+    }
     var notesVisible: Bool { !dual && notesExpanded && complete }
     @Published private(set) var sourceChinese = false
     var canTranslate: Bool { !sourceChinese && translationJob == nil }
@@ -99,7 +116,15 @@ import CryptoKit
     @Published var available = false
     var paper: Paper? { papers.first { $0.id == current } }
     let chat=ChatSession()
-    @Published var asking=false
+    @Published var asking=false {
+        didSet {
+            if asking && !oldValue { readingResponder=NSApp.keyWindow?.firstResponder }
+            if !asking && oldValue, let view=readingResponder as? NSView, let window=view.window, !view.isHiddenOrHasHiddenAncestor {
+                window.makeFirstResponder(view)
+            }
+        }
+    }
+    private weak var readingResponder:NSResponder?
     @Published var translationRevision=0
     let annotationHistory=AnnotationHistory()
     @Published var twoPages=false
@@ -144,7 +169,7 @@ import CryptoKit
             retiring.removeAll{$0===document}
             retiring.append(document)
         }
-        if retiring.count>12 {retiring.removeFirst(retiring.count-12)}
+        if retiring.count>16 {retiring.removeFirst(retiring.count-16)}
         releaseDraws?.cancel()
         releaseDraws=Task { @MainActor [weak self] in
             do {try await Task.sleep(for:.seconds(4))} catch {return}
@@ -178,6 +203,7 @@ import CryptoKit
     private var noticeTimer: Task<Void, Never>?
     var moving = false
     var anchor: (page:Int, fraction:CGFloat) = (0,0)
+    private var zoomByMode:[String:CGFloat]?
     var zoom: CGFloat = 1
     var clips: [ObjectIdentifier:NSObjectProtocol] = [:]
 
@@ -198,6 +224,8 @@ import CryptoKit
             if self?.current == job.paperID { self?.showNotice(job.kind.rawValue+"失败",action:.tasks,details:message) }
         }
         for view in [sourceView, second] {
+            view.citationReader = self
+            view.delegate = view.linkDelegate
             view.highlights.history=annotationHistory
             view.highlights.install(view)
             view.highlights.failure = { [weak self] in self?.error=$0 }
@@ -274,7 +302,7 @@ import CryptoKit
         guard let current, paper != nil else { return nil }
         return ReadingPlace(id:current, page:page, fraction:anchor.fraction, zoom:zoom,
                             mode:mode, expanded:notesExpanded, quick:quickSelected, synced:synced, other:otherPosition,rightActive:dual && rightActive,
-                            section:readingSection,sectionFraction:sectionFraction,twoPages:twoPages,fitPage:fitPage,preferredWholePage:preferredWholePage)
+                            section:readingSection,sectionFraction:sectionFraction,briefPosition:briefPosition,deepPosition:deepPosition,zoomByMode:zoomByMode,twoPages:twoPages,fitPage:fitPage,preferredWholePage:preferredWholePage)
     }
     func remember(delayed: Bool = false) {
         pendingSave?.cancel()
@@ -285,10 +313,12 @@ import CryptoKit
         }
     }
     func markLocation() {
+        if case .back = notice?.action { notice=nil }
         if let place { trail.record(place) }
     }
     func navigate(forward: Bool) {
         guard let place else { return }
+        if case .back = notice?.action { notice=nil }
         let prior = trail
         guard let next = trail.step(forward:forward, from:place) else { return }
         restore(next)
@@ -303,6 +333,7 @@ import CryptoKit
         twoPages=restored.twoPages ?? false
         preferredWholePage=restored.preferredWholePage
         fitPage=restored.fitPage ?? false
+        zoomByMode=restored.zoomByMode
         zoom = restored.zoom
         notesExpanded = restored.expanded
         if restored.quick != quickSelected && !(restored.quick ? briefNotes : deepNotes).isEmpty {
@@ -362,21 +393,25 @@ import CryptoKit
         page = 0
         anchor = (0,0)
         zoom = 1
+        zoomByMode=nil
         chat.useLibraryIfIdle()
     }
 
     func select(_ id: String,fromChat:Bool=false,preserveScope:Bool=false,recordVisit:Bool=true) {
-        guard id != current, papers.contains(where: { $0.id == id }) else { return }
+        if id == current { returnToLibrary(); return }
+        guard papers.contains(where: { $0.id == id }) else { return }
         guard let target = papers.first(where:{$0.id == id}),
               let document = openPDF(target.original), !document.isLocked, document.pageCount == target.pages else {
             error = "无法打开论文库中的 PDF。请重新导入相同的原始文件以修复副本。"
             return
         }
+        returnToLibrary()
         if !preserveScope && !matches(id,scope) {changeScope("all")}
         if recordVisit {browser.visit(id,freeze:scope=="recent" || browser.order == .recent)}
         if !fromChat { markLocation() }
         remember()
         moving = true
+        if chat.reading?.document != id { chat.reading=nil }
         if !fromChat && !chat.busy && chat.draft.isEmpty && chat.keywords.isEmpty && chat.focus == nil
             && (!asking || (chat.thread.turns.isEmpty && chat.thread.range == .current)) {
             chat.open(id)
@@ -386,6 +421,7 @@ import CryptoKit
         find.close(); find.query=""
         finishDrawing([sourceView,second])
         current = id
+        if organizer.unread?.contains(id) == true { organize { $0.unread?.remove(id) } }
         guard let paper else { return }
         func edition(_ file:URL, quick:Bool) -> [Note] {
             guard FileManager.default.fileExists(atPath:file.path) else {return []}
@@ -426,6 +462,7 @@ import CryptoKit
         twoPages=saved.twoPages ?? false
         preferredWholePage=saved.preferredWholePage
         fitPage=saved.fitPage ?? false
+        zoomByMode=saved.zoomByMode
         zoom = saved.zoom
         scheduleLayout()
         moving = false
@@ -462,8 +499,30 @@ import CryptoKit
         return true
     }
 
-    func add(_ urls:[URL],to destination:String,openSingle:Bool=true,skipped:Int=0) {
-        guard !transferring, canEditLibrary(), !urls.isEmpty else {return}
+    func importDiscovery(_ url: URL, paper: ArxivPaper, group: String, confirmed: String?) async throws {
+        while let pending = importTask { await pending.value }
+        guard !transferring, canEditLibrary() else { throw ReaderError("论文库暂不可写，请稍后重试。") }
+        guard group == "all" || organizer.groups.contains(where: { $0.id == group }) else {
+            throw ReaderError("目标分组已移除，请重新选择。")
+        }
+        if let existing = match(paper) {
+            if existing.exact {
+                if group != "all" { include(existing.paper.id, in: group) }
+                return
+            }
+            guard existing.paper.id == confirmed else { throw ReaderError("论文库中出现相似论文，请核对后重试。") }
+        }
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void,Error>) in
+            add([url], to: group, openSingle: false, publication: paper) { continuation.resume(with: $0) }
+        }
+    }
+
+    func add(_ urls:[URL],to destination:String,openSingle:Bool=true,skipped:Int=0,
+             publication: ArxivPaper? = nil, completion: ((Result<Void,Error>) -> Void)? = nil) {
+        guard !transferring, canEditLibrary(), !urls.isEmpty else {
+            completion?(.failure(ReaderError("论文库暂不可写。")))
+            return
+        }
         let previous=importTask
         let initial=current
         let initialScope=scope
@@ -473,7 +532,7 @@ import CryptoKit
         if previous==nil {importProgress="准备导入"}
         importTask=Task { [weak self] in
             await previous?.value
-            guard let self else {return}
+            guard let self else { completion?(.failure(CancellationError())); return }
             defer {
                 if self.lastImport==ticket {self.importTask=nil;self.importProgress=nil}
             }
@@ -482,7 +541,7 @@ import CryptoKit
                 self.importProgress="正在导入 \(index+1)/\(urls.count)"
                 do {
                     let item=try await Task.detached(priority:.userInitiated) {
-                        try Library.importPDF(url)
+                        try Library.importPDF(url, publication: publication)
                     }.value
                     incoming.append(item)
                 } catch { failures.append(url.lastPathComponent+" · "+error.localizedDescription) }
@@ -531,7 +590,7 @@ import CryptoKit
                     if batch.added>0 {summary.append("新增 \(batch.added) 篇")}
                     if batch.reused>0 {summary.append("已在库中 \(batch.reused) 篇")}
                     let unchanged=self.current==initial && self.scope==initialScope && self.search==initialSearch
-                    if unchanged && (initial==nil || (openSingle && urls.count==1)) {
+                    if publication == nil && unchanged && (initial==nil || (openSingle && urls.count==1)) {
                         self.changeScope((destination == "knowledge" && self.activeStudy(id) != nil) || self.matches(id,destination) ? destination:"all")
                         self.select(id,recordVisit:false)
                     } else if incoming.count==1 && self.current != id {
@@ -539,6 +598,11 @@ import CryptoKit
                     }
                 }
             } catch {failures.append(error.localizedDescription)}
+            if publication != nil, destination != "all", !self.organizer.groups.contains(where: { $0.id == destination }) {
+                failures.append("目标分组已移除，论文已保留在全部论文。")
+            }
+            if let failure = failures.first { completion?(.failure(ReaderError(failure))) }
+            else { completion?(.success(())) }
             if skipped>0 {summary.append("已跳过 \(skipped) 项")}
             if !failures.isEmpty {summary.append("导入失败 \(failures.count) 项")}
             self.showNotice(summary.joined(separator:" · "),action:action,details:failures.joined(separator:"\n"))
@@ -565,6 +629,7 @@ import CryptoKit
         case .translation(let id):
             if current==id {switchPDF(.chinese)}
         case .tasks: showQueue=true
+        case .back: navigate(forward:false)
         }
     }
 
@@ -606,12 +671,10 @@ import CryptoKit
         }
         // In independent comparison, keep the inactive pane's position when switching sides.
         if !synced && next != mode {
-            if (mode == .comparison && next == .chinese) || (mode == .chinese && next == .comparison) {
+            if (next == .chinese) != chinese {
                 let previous=PDFPosition(page:page,fraction:anchor.fraction)
                 if let otherPosition { page=otherPosition.page; anchor=(page,otherPosition.fraction) }
                 otherPosition=previous
-            } else if next != .comparison && mode != .comparison {
-                otherPosition=nil
             } else if otherPosition == nil {
                 otherPosition=PDFPosition(page:page,fraction:anchor.fraction)
             }
@@ -622,8 +685,15 @@ import CryptoKit
         }
         if next != .comparison {rightActive=false}
         let usingDefault = preferredWholePage == nil && (fitPage || abs(zoom-1)<0.001)
+        if next != mode {
+            if zoomByMode == nil { zoomByMode=[:] }
+            zoomByMode?[mode.rawValue]=fitPage ? 0:zoom
+            if let saved=zoomByMode?[next.rawValue] {
+                fitPage=saved == 0
+                zoom=fitPage ? 1:min(5,max(0.4,saved))
+            } else if usingDefault {fitPage=twoPages && next != .comparison}
+        }
         mode = next
-        if usingDefault {fitPage=spread}
         if find.visible {
             if !dual || !reload {find.scope=activePDF === second ? .chinese:.original}
             find.search(paper)
@@ -705,12 +775,13 @@ import CryptoKit
     func publish(_ result:[Note],quick:Bool,for paper:Paper) {
         guard current==paper.id else {return}
         let wasEmpty=notes.isEmpty
-        if quick {briefNotes=result} else {deepNotes=result}
+        if quick { briefNotes=result; briefPosition=nil }
+        else { deepNotes=result; deepPosition=nil }
         if wasEmpty || quickSelected==quick {
             notes=result
             quickSelected=quick
             if wasEmpty { notesExpanded=false }
-            if !notes.indices.contains(readingSection) {readingSection=0;sectionFraction=0}
+            readingSection=0;sectionFraction=0;readingRevision += 1
             remember()
         }
         showNotice((quick ? "速读":"精读")+"已完成",action:.article(paper.id,quick))
@@ -719,15 +790,17 @@ import CryptoKit
     func selectArticle(_ quick:Bool,section:Int?=nil) {
         let selected=quick ? briefNotes:deepNotes
         guard !selected.isEmpty else { return }
-        if let section,selected.indices.contains(section) {
-            readingSection=section
-        } else if quick != quickSelected {
-            readingSection=notes.indices.contains(readingSection) ?
-                ReadingContext.destinations(notes[readingSection],in:selected).first ?? 0:0
-        }
-        sectionFraction=0
+        let saved = quick ? briefPosition : deepPosition
+        let mapped = notes.indices.contains(readingSection)
+            ? ReadingContext.destinations(notes[readingSection],in:selected).first : nil
+        let destination = section ?? saved?.section ?? mapped ?? 0
+        readingSection=selected.indices.contains(destination) ? destination:0
+        sectionFraction=section == nil ? saved?.fraction ?? 0:0
         readingRevision += 1
         quickSelected=quick
+        if section != nil {
+            bookmark=ArticleBookmark(section:readingSection,folds:saved?.folds)
+        }
         notes=selected
         notesExpanded=true
         remember()
@@ -751,6 +824,12 @@ import CryptoKit
             try FileManager.default.removeItem(at:paper.knowledge)
             indexedIDs.remove(paper.id)
         } catch { self.error=error.localizedDescription }
+    }
+    func confirmNewArticle(_ kind:JobKind) {
+        guard activeStudy(current)==nil, (kind == .quick ? briefNotes:deepNotes).isEmpty else {return}
+        if AppDialog.confirm(kind == .quick ? "生成速读？":"生成精读？","将向已配置的模型发送论文内容，可能产生费用。",action:"生成",destructive:false) {
+            analyze(kind)
+        }
     }
     func analyze(_ kind:JobKind) {
         guard kind == .quick || kind == .deep, activeStudy(current)==nil, let paper, original != nil else { return }
@@ -830,6 +909,10 @@ struct NotesPane: NSViewRepresentable {
         var counterpart:[Note]=[]
         var ready = false
         var revision = -1
+        var fontSize=0
+        // Limit the two rendered editions to the currently displayed PDF.
+        private var markupCache=[Bool:(notes:[Note],html:String)]()
+        private weak var source:PDFDocument?
         var studyBusy=false
         var translated = false
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -837,16 +920,32 @@ struct NotesPane: NSViewRepresentable {
             refresh(webView)
         }
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard let reader,reader.notesVisible,reader.current==document,reader.notes==rendered,
+            guard let reader,reader.notesVisible,reader.current==document,reader.readingRevision==revision,reader.notes==rendered,
                   message.frameInfo.isMainFrame else {return}
             if message.name=="reading" {
                 guard let data=message.body as? [String:Any],data["token"] as? String==token,
                       let index=data["section"] as? Int,rendered.indices.contains(index) else {return}
                 switch data["action"] as? String {
-                case "visible": reader.recordSection(index,fraction:data["fraction"] as? Double ?? 0)
+                case "visible":
+                    reader.recordSection(index,fraction:data["fraction"] as? Double ?? 0,
+                                         folds:data["folds"] as? [Int],block:data["block"] as? Int,offset:data["offset"] as? Double)
+                case "source":
+                    if let part=data["part"] as? Int, let ref=data["ref"] as? Int,
+                       let lang=data["lang"] as? Int, (1...3).contains(lang) {
+                        reader.showEvidence(index,part:part,reference:ref,language:lang)
+                    }
+                case "selection":
+                    if let text=data["text"] as? String {reader.askAbout(index,excerpt:text)}
+                case "figure":
+                    if let page=data["target"] as? Int, let paper=reader.paper, (0..<paper.pages).contains(page) {
+                        reader.markLocation()
+                        reader.switchPDF(.original)
+                        reader.go(page,record:false)
+                        reader.showNotice("第 \(page+1) 页",action:.back)
+                    }
                 case "ask": reader.askAbout(index)
                 case "generateDeep":
-                    if reader.quickSelected && reader.deepNotes.isEmpty {reader.analyze(.deep)}
+                    if reader.quickSelected && reader.deepNotes.isEmpty {reader.confirmNewArticle(.deep)}
                 case "jump":
                     let other=reader.quickSelected ? reader.deepNotes:reader.briefNotes
                     guard let target=data["target"] as? Int,
@@ -861,15 +960,24 @@ struct NotesPane: NSViewRepresentable {
         }
         func refresh(_ web: WKWebView) {
             guard ready, let reader, let paper = reader.paper else { return }
+            if fontSize != reader.articleSize {
+                fontSize=reader.articleSize
+                web.callAsyncJavaScript("setArticleSize(size)",arguments:["size":fontSize],in:nil,in:.page,completionHandler:nil)
+            }
             let other=reader.quickSelected ? reader.deepNotes:reader.briefNotes
             let busy=reader.activeStudy(reader.current) != nil
             if busy != studyBusy {
                 studyBusy=busy
-                web.callAsyncJavaScript("updateDeepAction(busy)",arguments:["busy":busy,"fraction":reader.sectionFraction,"section":reader.readingSection,"translated":translated],in:nil,in:.page,completionHandler:nil)
+                web.callAsyncJavaScript("updateDeepAction(busy)",arguments:["busy":busy],in:nil,in:.page,completionHandler:nil)
             }
-            let sameArticle=document==paper.id && revision==reader.readingRevision && rendered==reader.notes
+            let unchanged=document==paper.id && source === reader.original && rendered==reader.notes
+            let sameArticle=unchanged && revision==reader.readingRevision
             let sameLanguage=translated==reader.canSwitchLanguage
             guard !sameArticle || !sameLanguage || counterpart != other else {return}
+            if document != paper.id || source !== reader.original {
+                markupCache.removeAll()
+                source=reader.original
+            }
             revision=reader.readingRevision
             counterpart=other
             token=UUID().uuidString
@@ -879,12 +987,29 @@ struct NotesPane: NSViewRepresentable {
             let routes=rendered.map { note in
                 ReadingContext.destinations(note,in:other).map { ["index":$0,"title":other[$0].chapter] as [String:Any] }
             }
-            let config:[String:Any]=["token":token,"quick":reader.quickSelected,"routes":routes,"offerDeep":reader.quickSelected && other.isEmpty,"busy":busy]
+            var config:[String:Any]=["token":token,"quick":reader.quickSelected,"routes":routes,
+                                     "offerDeep":reader.quickSelected && other.isEmpty,"busy":busy]
+            config["fraction"]=reader.sectionFraction
+            config["section"]=reader.readingSection
+            config["translated"]=translated
+            config["folds"]=reader.bookmark?.folds
+            config["block"]=reader.bookmark?.block
+            config["offset"]=reader.bookmark?.offset
             if sameArticle {
                 web.callAsyncJavaScript("updateReadingActions(config)",arguments:["config":config],in:nil,in:.page,completionHandler:nil)
                 return
             }
-            let markup=ArticleHTML.markup(reader.notes,paper:paper,document:reader.original,translated:true)
+            if unchanged {
+                web.callAsyncJavaScript("updateReadingActions(config);restoreBookmark(config)",arguments:["config":config],in:nil,in:.page,completionHandler:nil)
+                return
+            }
+            let markup:String
+            if let cached=markupCache[reader.quickSelected],cached.notes==reader.notes {
+                markup=cached.html
+            } else {
+                markup=ArticleHTML.markup(reader.notes,paper:paper,document:reader.original,translated:true)
+                if markup.utf8.count < 24*1024*1024 { markupCache[reader.quickSelected]=(reader.notes,markup) }
+            }
             let page=rendered.indices.contains(reader.readingSection) ? reader.readingSection:0
             let args:[String:Any]=["html":markup,"id":paper.id+(reader.quickSelected ? "-q":"-d"),"page":page,"config":config]
             web.callAsyncJavaScript("render(html,id,page,config)",arguments:args,in:nil,in:.page,completionHandler:nil)

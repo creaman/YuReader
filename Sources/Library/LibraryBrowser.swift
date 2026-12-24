@@ -88,6 +88,7 @@ extension Reader {
     }
 
     func locateCurrent() {
+        returnToLibrary()
         guard let id=current else {showNotice("请先打开一篇论文");return}
         if !matches(id,scope) {changeScope("all")}
         else if !libraryResults.contains(where:{$0.id==id}) {search=""}

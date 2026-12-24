@@ -8,6 +8,10 @@ enum Analysis {
     }
 
     static func jpeg(_ page: PDFPage, width: CGFloat, box: [Double]? = nil) -> Data? {
+        jpegWithSize(page, width:width, box:box)?.data
+    }
+
+    static func jpegWithSize(_ page:PDFPage, width:CGFloat, box:[Double]?) -> (data:Data,width:Int,height:Int)? {
         let bounds = page.bounds(for: .cropBox)
         let size = CGSize(width: width, height: width * bounds.height / bounds.width)
         let image = page.thumbnail(of: size, for: .cropBox)
@@ -18,7 +22,8 @@ enum Analysis {
             guard let crop = bitmap.cropping(to: rect) else { return nil }
             bitmap = crop
         }
-        return NSBitmapImageRep(cgImage: bitmap).representation(using: .jpeg, properties: [.compressionFactor: 0.84])
+        guard let bytes = NSBitmapImageRep(cgImage: bitmap).representation(using: .jpeg, properties: [.compressionFactor: 0.84]) else { return nil }
+        return (bytes,bitmap.width,bitmap.height)
     }
 
 

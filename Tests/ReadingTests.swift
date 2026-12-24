@@ -17,6 +17,7 @@ struct PDFPage {
 }
 final class Client {
     let model = "test"
+    var policy=ModelPolicy(provider:.custom,model:"test")
     let base = URL(string:"https://example.invalid")!
     let key = ""
     var visionProbe: VisionProbe?
@@ -137,6 +138,10 @@ actor VisionProbe {
             let retryStudy = Study(pages:pages,index:loaded,client:truncated,embedder:nil,vision:nil,folder:root,image:{_ in Data()},report:{_ in},strict:false)
             let result:[String:Bool] = try await retryStudy.request("test",limit:3600) { $0["ok"] == true }
             precondition(result["ok"] == true && truncated.limits == [3600,7696,11792])
+            truncated.policy=ModelPolicy(provider:.bailian,model:"qwen4-max",forStudy:true)
+            truncated.responses=[.failure(OutputTruncated(limit:9496,used:9496)),.success(#"{"ok":true}"#)]
+            let ok:[String:Bool]=try await retryStudy.request("test",limit:5400) { $0["ok"] == true }
+            precondition(ok["ok"] == true && truncated.limits.suffix(2)==[5400,28672])
             print("PASS bounded structured response retries after truncation")
             let cache=ReadingCache(root:root,document:"doc",vision:"vision",reader:"reader")
             let lesson=Study.Story(scene:"移动书本",questions:["哪里","为何","如何","结果"],contrast:nil)
@@ -356,7 +361,8 @@ actor VisionProbe {
             precondition(saved[0].passages[0].factRows?.first?.fact==sheet.facts.first)
             print("PASS prewriting facts, unit filtering, symbol checks, quote relocation, persistence and source links")
         }
-        let folder = URL(fileURLWithPath:"/tmp/test-reading")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer {try? FileManager.default.removeItem(at:folder)}
         do {
             let source=ParsedPage(text:"Original\nF = score − penalty + bonus,\n(3)")
             let expression="解释 F = score + penalty + bonus。"
@@ -446,7 +452,7 @@ actor VisionProbe {
         let retry = Client()
         retry.failures = [3000,3200]
         let fixture = pages
-        let output = URL(fileURLWithPath:"/tmp/truncated")
+        let output = folder.appendingPathComponent("truncated")
         let recovered = try await Analysis.plan(fixture,client:retry,folder:output)
         precondition(recovered.valid(fixture.count) && retry.limits.contains(4000) && retry.limits.suffix(2) == [3200,6000])
         print("PASS split digest and retry outline",fixture.count,"pages",retry.limits)

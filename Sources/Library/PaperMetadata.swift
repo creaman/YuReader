@@ -1,13 +1,14 @@
 import PDFKit
 
 struct PaperMetadata: Codable, Equatable {
-    enum Source:String,Codable { case pdf, firstPage, filename, parsed, manual }
+    enum Source:String,Codable { case pdf, firstPage, filename, parsed, manual, arxiv }
     struct Value:Codable,Equatable {
         let text:String
         let source:Source
     }
     let originalFilename:String
     let importedAt:Date
+    var downloadedID: String?
     var title, authors, year, venue, doi, arxiv, abstract:Value?
 
     mutating func fill(_ key:WritableKeyPath<Self,Value?>, _ text:String?, _ source:Source) {

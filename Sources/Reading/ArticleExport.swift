@@ -6,7 +6,8 @@ extension ArticleHTML {
     static func markup(_ notes:[Note],paper:Paper,document:PDFDocument?,translated:Bool)->String {
         render(notes,title:paper.title,pages:paper.pages,translated:translated,firstPage:document?.page(at:0)?.string ?? "") { index,box in
             guard box.count==4,box[2]>box[0],let page=document?.page(at:index) else {return nil}
-            return Analysis.jpeg(page,width:min(3400,max(1700,1100/(box[2]-box[0]))),box:box)?.base64EncodedString()
+            guard let image=Analysis.jpegWithSize(page,width:min(3400,max(1700,1100/(box[2]-box[0]))),box:box) else {return nil}
+            return IllustrationImage(base64:image.data.base64EncodedString(),width:image.width,height:image.height)
         }
     }
 }

@@ -30,6 +30,15 @@
                 return nil
             }
             guard let appMenu = NSApp.mainMenu?.items.first?.submenu else { fatalError("missing application menu") }
+            for item in NSApp.mainMenu!.items {
+                guard let sub = item.submenu else { continue }
+                sub.update()
+                print("MENU",item.title,sub.items.map(\.title))
+                precondition(sub.indexOfItem(withTitle:"后退") < 0)
+                if sub === NSApp.windowsMenu {
+                    precondition(!sub.items.contains { ["YuReader","柚读使用帮助"].contains($0.title) })
+                }
+            }
             appMenu.update()
             let aboutIndex = appMenu.indexOfItem(withTitle:"关于柚读")
             precondition(aboutIndex >= 0)
@@ -85,7 +94,7 @@
             await pause(300)
             let ready=try? await web.evaluateJavaScript("document.activeElement===field && document.links.length>=10 && location.protocol==='file:'") as? Bool
             print("HELP",ready as Any,r.find.visible,r.place==before,help.isKeyWindow)
-            precondition(ready==true && !r.find.visible && r.place==before)
+            precondition(ready==true && !r.find.visible && !r.discovering && r.place==before)
             print("PASS help menu, native WebKit, focus and reading isolation")
             for (title,id) in [("隐私与数据安全","privacy"),("开源许可与致谢","licenses")] {
                 _ = try? await web.evaluateJavaScript("field.value='xyzmissing';filter()")
@@ -279,10 +288,10 @@
                 precondition(!HelpView.isActive)
                 let t=ProcessInfo.processInfo.systemUptime
                 key("f",3,.command)
-                for _ in 0..<100 where field(main.contentView!)?.currentEditor()==nil {await pause(5)}
+                for _ in 0..<200 where !r.find.visible || field(main.contentView!)?.currentEditor()==nil {await pause(5)}
                 let elapsed=(ProcessInfo.processInfo.systemUptime-t)*1000
                 print("FINDUI",i,elapsed,r.find.visible,r.find.scope,main.frame.size,main.styleMask.contains(.fullScreen))
-                precondition(elapsed<=250 && r.find.scope==(i==0 ? .original:.chinese))
+                precondition(elapsed<=250 && r.find.visible && r.find.scope==(i==0 ? .original:.chinese))
                 guard let editor=field(main.contentView!)?.currentEditor() as? NSTextView else {print("FAIL focus");exit(2)}
                 if i==0 {
                     await pause(180)
@@ -325,6 +334,28 @@
                 precondition(!r.find.visible && r.asking==(i==2))
                 r.find.query=""
             }
+            await activateReader()
+            guard let fileMenu=NSApp.mainMenu?.items.compactMap({$0.submenu}).first(where:{$0.indexOfItem(withTitle:"发现论文")>=0}),
+                  let discovery=fileMenu.item(withTitle:"发现论文") else {fatalError("missing discovery")}
+            fileMenu.update()
+            precondition(discovery.isEnabled && discovery.keyEquivalent.isEmpty)
+            fileMenu.performActionForItem(at:fileMenu.index(of:discovery))
+            for _ in 0..<50 where !r.discovering {await pause(20)}
+            precondition(r.discovering && !r.find.visible)
+            r.returnToLibrary()
+            await pause(400)
+            precondition(!r.discovering && r.current == doc.id)
+            print("PASS help and PDF shortcuts, discovery menu and return")
+            if main.styleMask.contains(.fullScreen) { main.toggleFullScreen(nil);await pause(1600) }
+            main.performClose(nil)
+            await pause(500)
+            precondition(!main.isVisible)
+            guard let currentFile=NSApp.mainMenu?.items.compactMap({$0.submenu}).first(where:{$0.indexOfItem(withTitle:"发现论文")>=0}) else {fatalError("no file menu")}
+            currentFile.update()
+            currentFile.performActionForItem(at:currentFile.indexOfItem(withTitle:"发现论文"))
+            for _ in 0..<60 where r.sourceView.window?.isVisible != true {await pause(50)}
+            precondition(r.discovering && r.sourceView.window?.isVisible == true)
+            print("PASS reopen reader via File after closing main window")
             print("PASS complete native reading workflow")
             exit(0)
         }

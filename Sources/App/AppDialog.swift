@@ -31,35 +31,43 @@ import AppKit
     static func input(_ title: String, detail: String = "", placeholder: String,
                       initial: String = "", action: String = "保存",
                       validate: @escaping (String) -> String? = { _ in nil }) -> String? {
-        let alert = make(title, detail)
-        let save = alert.addButton(withTitle:action)
-        alert.addButton(withTitle:"取消").keyEquivalent = "\u{1b}"
-        let editor = NameEditor(initial:initial, placeholder:placeholder, save:save, cancel:alert.buttons[1], validate:validate)
-        editor.alert = alert
-        alert.accessoryView = editor
-        alert.window.initialFirstResponder = editor.field
-        guard alert.runModal() == .alertFirstButtonReturn, save.isEnabled else { return nil }
+        let panel = NSPanel(contentRect:NSRect(x:0,y:0,width:420,height:158),
+                            styleMask:[.titled,.fullSizeContentView],backing:.buffered,defer:false)
+        panel.title = title
+        panel.titleVisibility = .hidden
+        panel.titlebarAppearsTransparent = true
+        panel.isReleasedWhenClosed = false
+        let editor = NameEditor(initial:initial,placeholder:placeholder,action:action,validate:validate)
+        panel.contentView = editor
+        editor.configure(title,detail)
+        panel.initialFirstResponder = editor.field
+        panel.center()
+        if let parent = NSApp.keyWindow {
+            panel.setFrameOrigin(NSPoint(x:parent.frame.midX-panel.frame.width/2,y:parent.frame.midY-panel.frame.height/2))
+        }
+        defer { panel.orderOut(nil) }
+        guard NSApp.runModal(for:panel) == .OK, editor.save.isEnabled else { return nil }
         return editor.value
     }
 
     private final class NameEditor: NSView, NSTextFieldDelegate {
-        weak var alert: NSAlert?
+        private var compactHeight:CGFloat = 158
         let field = NSTextField()
         private let hint = NSTextField(labelWithString:"")
-        private let save: NSButton
+        let save: NSButton
         private let cancel: NSButton
         private let initial: String
         private let validate: (String) -> String?
         var value: String { field.stringValue.trimmingCharacters(in:.whitespacesAndNewlines) }
 
-        init(initial: String, placeholder: String, save: NSButton, cancel: NSButton,
+        init(initial: String, placeholder: String, action: String,
              validate: @escaping (String) -> String?) {
             self.initial = initial
-            self.save = save
-            self.cancel = cancel
+            save = NSButton(title:action,target:nil,action:nil)
+            cancel = NSButton(title:"取消",target:nil,action:nil)
             self.validate = validate
-            super.init(frame:NSRect(x:0,y:0,width:264,height:28))
-            field.frame = NSRect(x:0,y:0,width:264,height:26)
+            super.init(frame:NSRect(x:0,y:0,width:420,height:158))
+            field.frame = NSRect(x:94,y:64,width:304,height:26)
             field.bezelStyle = .roundedBezel
             field.placeholderString = placeholder
             field.setAccessibilityLabel(placeholder)
@@ -67,13 +75,40 @@ import AppKit
             field.usesSingleLineMode = true
             field.cell?.isScrollable = true
             field.delegate = self
-            hint.frame = NSRect(x:0,y:0,width:264,height:16)
+            hint.frame = NSRect(x:94,y:64,width:304,height:16)
             hint.font = .preferredFont(forTextStyle:.caption1)
             hint.textColor = .systemRed
             addSubview(field)
             hint.isHidden = true
             addSubview(hint)
             update()
+        }
+
+        func configure(_ title:String,_ detail:String) {
+            compactHeight = detail.isEmpty ? 148 : 176
+            window?.setContentSize(NSSize(width:420,height:compactHeight))
+            let icon = NSImageView(image:NSApp.applicationIconImage)
+            icon.imageScaling = .scaleProportionallyUpOrDown
+            icon.frame = NSRect(x:22,y:compactHeight-78,width:56,height:56)
+            let heading = NSTextField(labelWithString:title)
+            heading.font = .preferredFont(forTextStyle:.headline)
+            heading.frame = NSRect(x:94,y:compactHeight-42,width:304,height:20)
+            let caption = NSTextField(labelWithString:detail)
+            caption.textColor = .secondaryLabelColor
+            caption.frame = NSRect(x:94,y:compactHeight-67,width:304,height:20)
+            for view in [icon,heading,caption,field] as [NSView] { view.autoresizingMask = .minYMargin }
+            for view in [icon,heading,caption,save,cancel] as [NSView] { addSubview(view) }
+            for (i,button) in [save,cancel].enumerated() {
+                button.frame = NSRect(x:320-i*88,y:18,width:82,height:32)
+                button.target = self
+                button.action = #selector(finish(_:))
+            }
+            save.keyEquivalent = "\r"
+            cancel.keyEquivalent = "\u{1b}"
+        }
+
+        @objc private func finish(_ sender:NSButton) {
+            NSApp.stopModal(withCode:sender === save ? .OK : .cancel)
         }
 
         required init?(coder: NSCoder) { nil }
@@ -97,10 +132,13 @@ import AppKit
             if hint.isHidden == showHint {
                 hint.isHidden = !showHint
                 let offset: CGFloat = hint.isHidden ? 0 : hint.frame.height + 4
-                field.setFrameOrigin(NSPoint(x:0,y:offset))
-                setFrameSize(NSSize(width:frame.width,height:field.frame.maxY + 2))
-                // NSAlert keeps the top edge fixed as the accessory grows below the field.
-                alert?.layout()
+                if let window {
+                    var rect = window.frame
+                    let height = compactHeight + offset
+                    rect.origin.y += rect.height - height
+                    rect.size.height = height
+                    window.setFrame(rect,display:true)
+                }
             }
             save.isEnabled = !value.isEmpty && value != initial && message == nil
         }

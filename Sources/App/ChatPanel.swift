@@ -146,7 +146,7 @@ struct ChatPanel:View {
             if let section=chat.reading {
                 HStack(spacing:6) {
                     Image(systemName:"text.book.closed")
-                    Text(section.chapter).lineLimit(1).help(section.hint)
+                    Text("正在讨论 · "+section.chapter).lineLimit(1).help(section.hint)
                     Spacer()
                     Button {chat.reading=nil} label:{Image(systemName:"xmark.circle")}
                         .buttonStyle(.plain).disabled(chat.busy).help("移除阅读上下文")

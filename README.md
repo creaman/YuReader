@@ -1,16 +1,18 @@
 # 柚读 YuReader
 
-**1.0.0 · Build 101**　 Apple Silicon · macOS 14+ · AGPL-3.0-only
+**1.1.0 · Build 111**　 Apple Silicon · macOS 14+ · AGPL-3.0-only
 
 [官网](https://yureader.xueqiusoft.com/) · [English](README.en.md) · [使用指南](Docs/GUIDE.md) · [构建](Docs/BUILD.md) · [隐私](Docs/PRIVACY.md) · [第三方许可](Docs/THIRD_PARTY.md)
 
 一款面向 Apple Silicon Mac 的论文阅读器。先看论文在解决什么问题，再对照译文读原文。遇到存疑的结论，可以从解读或对话中的引用回到 PDF。
 
+在「发现」中按标题、作者、分类或编号检索 arXiv，查看摘要、关注主题或下载 PDF。文献链接优先匹配本地论文库。中文检索和摘要翻译使用已配置的解读模型。
+
 ## 获取柚读
 
 从 [GitHub Releases](https://github.com/creaman/YuReader/releases/latest) 下载 `YuReader.dmg` 和校验文件。退出柚读，打开镜像，将柚读拖入「应用程序」。在「关于柚读」确认构建号。
 
-Build 99 和 100 用户请手动下载。此次沿用 v1.0.0 标签，应用内检查更新可能显示已是最新版。请先完成后台任务，备份论文库并准备好自己的 API 密钥。旧版模型设置不迁移，升级后请重新添加服务、分配模型并核对自动建库等偏好。无需删除论文库。
+升级前请完成后台任务并备份论文库。1.1 可恢复 1.0 的备份。新版备份含关注数据，仅用于 1.1 及支持该格式的后续版本。
 
 ![柚读原中对照，自制双语示例](Docs/images/reading.png)
 
@@ -31,7 +33,7 @@ Build 99 和 100 用户请手动下载。此次沿用 v1.0.0 标签，应用内�
 git clone https://github.com/creaman/YuReader.git
 cd YuReader
 ./build.sh --app
-open build/1.0.0/YuReader.app
+open build/1.1.0/YuReader.app
 ```
 
 本地构建使用临时签名。首次构建会下载并校验私有运行时归档。无需安装系统 Python 或 Docker。操作真实论文库前请先从设置备份，备份不含 API 密钥。

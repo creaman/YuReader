@@ -93,7 +93,24 @@
                 await pause(450)
                 print("RESULT",i,r.switching,field(main.contentView!)==nil,id==r.current,r.scope,r.search,r.browser.recent.count)
                 precondition(!r.switching && (i != 0 || r.current==id))
-                if i==1 {key("l",37,true);await pause(600);precondition(r.scope=="all" && r.search.isEmpty && r.locateRequest>0)}
+                if i==1 {
+                    r.columns = .all
+                    await pause(600)
+                    @MainActor func libraryField(_ view:NSView) -> NSSearchField? {
+                        if let f=view as? NSSearchField, f.placeholderString=="搜索论文…" {return f}
+                        for v in view.subviews {if let f=libraryField(v) {return f}}
+                        return nil
+                    }
+                    guard let search=libraryField(content) else {fatalError("missing sidebar search")}
+                    let point=search.convert(NSPoint(x:search.bounds.maxX+13,y:search.bounds.midY),to:nil)
+                    for type in [NSEvent.EventType.leftMouseDown,.leftMouseUp] {
+                        NSApp.postEvent(NSEvent.mouseEvent(with:type,location:point,modifierFlags:[],
+                            timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:main.windowNumber,
+                            context:nil,eventNumber:1,clickCount:1,pressure:1)!,atStart:false)
+                    }
+                    await pause(600)
+                    precondition(r.scope=="all" && r.search.isEmpty && r.locateRequest>0)
+                }
             }
             r.changeScope("recent")
             await pause(400)

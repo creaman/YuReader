@@ -132,8 +132,4 @@ extension Reader {
         find.visible=true
         find.focus+=1
     }
-    func findNext(_ step:Int) {
-        if find.visible {find.move(step,in:self)}
-        else {showFind()}
-    }
 }

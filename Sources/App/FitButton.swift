@@ -71,7 +71,11 @@ final class FitControl: NSButton {
     private func showOptions() {
         // Consume the press before AppKit starts its nested menu tracking loop.
         cancelPress()
-        guard isEnabled, window?.isKeyWindow == true, let reader else { return }
+        guard isEnabled, let reader, let window else { return }
+        if !window.isKeyWindow {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        }
         let menu = NSMenu(title: "缩放与布局")
         func add(_ title: String, _ checked: Bool, _ action: Selector) {
             let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")

@@ -34,9 +34,12 @@ enum IdentifierKind {
 
 struct PaperSummary {
     let caption, index:String
+    let arxivID, doiID: String?
     let year:Int?
     let imported:Date?
     init(_ paper:Paper,_ record:PaperMetadata?) {
+        arxivID = record?.downloadedID ?? record?.arxiv?.text
+        doiID = record?.doi?.text
         imported=record?.importedAt
         self.year=Int(record?.year?.text ?? "")
         let authors=record?.authors?.text ?? ""
@@ -134,7 +137,7 @@ struct InfoDraft:Identifiable {
 extension Paper {
     // The sidecar is authoritative for edited titles, also after a restart.
     func displaying(_ record:PaperMetadata?) -> Paper {
-        guard let title=record?.title, title.source == .manual, !title.text.isEmpty else {return self}
+        guard let title=record?.title, (title.source == .manual || title.source == .arxiv), !title.text.isEmpty else {return self}
         return Paper(id:id,title:title.text,pages:pages)
     }
 }

@@ -15,7 +15,8 @@ enum Library {
         ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library")
     static let logs = userLibrary.appendingPathComponent("Logs/" + identifier, isDirectory: true)
     static let tasks = root.appendingPathComponent("tasks.json")
-    static let clearableStorage = [downloads, logs]
+    static let discoveryCache = cache.appendingPathComponent("Discovery",isDirectory:true)
+    static let clearableStorage = [downloads, logs, discoveryCache]
 
     static let cleanupTargets = [cache, logs,
             userLibrary.appendingPathComponent("HTTPStorages/" + identifier),
@@ -35,7 +36,7 @@ enum Library {
     }
 
     static func resetPreferences(_ defaults: UserDefaults = .standard) {
-        for key in ["componentSource", "reading.notesFraction", "reading.highlightColor", "sideChat.frame", "appearance", "chat.auto", "chat.web", "chat.range", "chat.keep", "chat.rank", "chat.detail"] {
+        for key in ["componentSource", "reading.notesFraction", "article.size", "sidebar.split", "discovery.listWidth", "discovery.expanded", "reading.highlightColor", "sideChat.frame", "appearance", "chat.auto", "chat.web", "chat.range", "chat.keep", "chat.rank", "chat.detail"] {
             defaults.removeObject(forKey: key)
         }
     }

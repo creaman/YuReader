@@ -87,7 +87,11 @@ import PDFKit
             precondition(!reader.notesVisible && reader.mode==before && reader.quickSelected != isQuick)
             precondition(html.contains(isQuick ? "论文速读":"论文精读"))
             precondition(html.contains("Sample &amp; Guide") && html.contains("preview") && !html.contains("messageHandlers"))
-            precondition(!html.contains("生成精读 →") && !html.contains("问 SideChat"))
+            precondition(!html.contains("生成精读…") && !html.contains("问 SideChat"))
+            for image in html.components(separatedBy:"<figure data-original=").dropFirst() {
+                let tag = image.prefix(260)
+                precondition(tag.contains("width=") && tag.contains("height="))
+            }
             print("PASS independent export",format.filename(doc.title),html.utf8.count)
         }
         reader.queue.cancel(active);reader.queue.cancel(activeStudy)
@@ -143,6 +147,14 @@ import PDFKit
         reader.switchPDF(.original)
         reader.selectArticle(true,section:3)
         reader.recordSection(3,fraction:0.46)
+        reader.selectArticle(false,section:1)
+        reader.recordSection(1,fraction:0.16,folds:[0,2],block:1,offset:0.4)
+        reader.selectArticle(true)
+        precondition(reader.readingSection==3 && reader.sectionFraction==0.46)
+        reader.selectArticle(false)
+        precondition(reader.readingSection==1 && reader.bookmark?.folds==[0,2])
+        reader.selectArticle(true)
+        print("PASS independent article bookmarks and expanded details")
         let a=reader.place!
         reader.markLocation()
         reader.selectArticle(false,section:5)

@@ -2,7 +2,7 @@ import PDFKit
 import CryptoKit
 
 extension Library {
-    static func importPDF(_ url: URL) throws -> Paper {
+    static func importPDF(_ url: URL, publication: ArxivPaper? = nil) throws -> Paper {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         let data = try Data(contentsOf: url, options: .mappedIfSafe)
@@ -17,10 +17,12 @@ extension Library {
             try data.write(to:paper.original,options:.atomic)
         }
         let previous=try MetadataStore.load(paper)
-        let metadata=previous ?? FrontMatter.extract(pdf,filename:url.lastPathComponent,imported:Date())
+        if let previous { try publication?.checkIdentity(of: previous) }
+        let metadata=previous ?? FrontMatter.extract(pdf,filename:publication.map { $0.id.replacingOccurrences(of:"/",with:"-") + ".pdf" } ?? url.lastPathComponent,imported:Date())
         let cached=MetadataStore.cachedText(paper)
         let saved=try MetadataStore.update(paper,initial:metadata) { record in
             if let cached {FrontMatter.parse(cached,source:.parsed,into:&record)}
+            publication?.merge(into: &record)
         }
         return Paper(id:hash,title:saved?.title?.text ?? paper.title,pages:paper.pages)
     }

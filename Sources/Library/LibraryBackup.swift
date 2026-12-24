@@ -30,12 +30,18 @@ enum LibraryBackup {
         return try JSONDecoder().decode(type,from:Data(contentsOf:file))
     }
 
-    private static func inspect(_ root:URL) throws -> Manifest {
+    private static func inspect(_ root:URL, version:Int = 2) throws -> Manifest {
         try check(root,folder:true)
         let papers = try decode([Paper].self,root.appendingPathComponent("papers.json"))
         let ids = Set(papers.map(\.id))
         guard !papers.isEmpty, ids.count == papers.count else { throw invalid }
         var names = ["papers.json"]
+        let subscriptions = root.appendingPathComponent(TopicArchive.filename)
+        if fm.fileExists(atPath:subscriptions.path) {
+            let archive = try decode(TopicArchive.self,subscriptions)
+            guard version == 2, Set(archive.topics.map(\.id)).count == archive.topics.count else { throw invalid }
+            names.append(TopicArchive.filename)
+        }
         let groups = root.appendingPathComponent("collections.json")
         if fm.fileExists(atPath:groups.path) {
             let library = try decode(Organizer.self,groups)
@@ -71,7 +77,7 @@ enum LibraryBackup {
         var hashes = [String:String]()
         for name in names { hashes[name] = try digest(root.appendingPathComponent(name)) }
         for id in ids where hashes[id+"/source.pdf"] != id { throw invalid }
-        return Manifest(version:1,hashes:hashes)
+        return Manifest(version:version,hashes:hashes)
     }
 
     private static func copy(_ manifest:Manifest, from source:URL, to stage:URL) throws {
@@ -82,7 +88,7 @@ enum LibraryBackup {
             try fm.createDirectory(at:target.deletingLastPathComponent(),withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
             try fm.copyItem(at:file,to:target)
         }
-        guard try inspect(stage) == manifest else { throw invalid }
+        guard try inspect(stage,version:manifest.version) == manifest else { throw invalid }
     }
 
     private static func staging(in parent:URL) throws -> URL {
@@ -122,8 +128,8 @@ enum LibraryBackup {
         let actual:Manifest
         do {
             manifest = try decode(Manifest.self,backup.appendingPathComponent("manifest.json"))
-            guard manifest.version == 1 else {throw invalid}
-            actual = try inspect(backup)
+            guard [1,2].contains(manifest.version) else {throw invalid}
+            actual = try inspect(backup,version:manifest.version)
         } catch is DecodingError {throw invalid}
           catch let error as CocoaError where error.code == .fileReadNoSuchFile {throw invalid}
         guard manifest == actual else { throw invalid }
@@ -134,6 +140,11 @@ enum LibraryBackup {
             try copy(actual,from:backup,to:stage)
             if fm.fileExists(atPath:papers.path) {
                 try check(papers,folder:true)
+                let existing = papers.appendingPathComponent(TopicArchive.filename)
+                if manifest.version == 1, fm.fileExists(atPath:existing.path) {
+                    try check(existing)
+                    try fm.copyItem(at:existing,to:stage.appendingPathComponent(TopicArchive.filename))
+                }
                 guard renamex_np(stage.path,papers.path,UInt32(RENAME_SWAP)) == 0 else {
                     throw ReaderError("无法安全替换论文库，原库已保留。")
                 }

@@ -19,6 +19,17 @@ extension Citation {
 }
 
 enum ArticleHTML {
+    struct IllustrationImage {
+        let base64: String
+        let width: Int
+        let height: Int
+
+        // Reserve space before WebKit decodes images above the restored bookmark.
+        var attributes: String {
+            "width='\(width)' height='\(height)' src='data:image/jpeg;base64,\(base64)'"
+        }
+    }
+
     static func layered(_ text:String)->String {
         var parts=text.split(whereSeparator:\.isNewline).map(String.init)
         if parts.count==1,text.count>180 {
@@ -129,7 +140,7 @@ enum ArticleHTML {
         return html+"<button class='restore' disabled>恢复全部</button></aside>"
     }
 
-    static func narrative(_ p:Passage,quick:Bool)->String {
+    static func narrative(_ p:Passage,quick:Bool,crop:(Int,[Double])->IllustrationImage?)->String {
         guard let refs=p.anchors,quick || p.sourceEquation != nil || p.diagram != nil || p.phrases?.isEmpty==false || p.highlights?.isEmpty==false else {
             return layered(p.explanation)
         }
@@ -155,7 +166,13 @@ enum ArticleHTML {
             if let index=p.sourceEquation,refs.indices.contains(index),let formula=refs[index].quote,
                StudyArticle.equationKey(String(text)).contains(StudyArticle.equationKey(formula)) {
                 let hint="原文公式 · P\(refs[index].page+1)　请以原文符号为准"
-                html+="<aside class='equation'><small>\(hint)</small><br>"+link(index,"ink",formula.escaped)+"</aside>"
+                let ref=refs[index]
+                if let r=ref.rect,r.count==4,r[2]>0,r[3]>0,
+                   let jpeg=crop(ref.page,[max(0,r[0]-0.01),max(0,r[1]-0.01),min(1,r[0]+r[2]+0.01),min(1,r[1]+r[3]+0.01)]) {
+                    html+="<aside class='equation'>"+link(index,"",hint)+"<figure data-original='\(ref.page)'><img alt='原文公式' \(jpeg.attributes)></figure></aside>"
+                } else {
+                    html+="<aside class='equation'><small>\(hint)</small><br>"+link(index,"ink",formula.escaped)+"</aside>"
+                }
             }
             var rest=text
             html += !quick && i==0 ? "<p class='finding'>":"<p>"
@@ -184,7 +201,7 @@ enum ArticleHTML {
     }
 
     static func render(_ notes:[Note],title:String,pages:Int,translated:Bool,firstPage:String = "",
-                       crop:(Int,[Double])->String?) -> String {
+                       crop:(Int,[Double])->IllustrationImage?) -> String {
         guard let first = notes.first else { return "" }
         let passages = notes.flatMap(\.passages)
         let words = passages.reduce(0){$0+$1.explanation.count}
@@ -198,9 +215,10 @@ enum ArticleHTML {
                    heading.distance(from:heading.startIndex,to:split)>=9 {
                     html+="<h1>\(String(heading[..<split]).escaped)</h1><p class='subtitle'>\(String(heading[heading.index(after:split)...]).escaped)</p>"
                 } else { html+="<h1>\(heading.escaped)</h1>" }
+                if first.isQuick,let lead=first.overview { html += "<p class='lead'>\(lead.escaped)</p>" }
                 html += authors(firstPage)
                 html += "<div class='byline'>原文 \(pages) 页　·　\(notes.count) 个问题　·　约 \(max(1,(words+349)/350)) 分钟读完</div>"
-                if let lead = first.overview { html += "<p class='lead'>\(lead.escaped)</p>" }
+                if !first.isQuick,let lead = first.overview { html += "<p class='lead'>\(lead.escaped)</p>" }
                 if !first.isQuick,notes.count>1 {
                     html+="<details class='route' open><summary>阅读路线</summary>"
                     for (n,item) in notes.enumerated() {
@@ -212,7 +230,7 @@ enum ArticleHTML {
             html += "<div class='ordinal'>\(String(format:"%02d",note.id+1))　/　\(String(format:"%02d",notes.count))</div><h3>\(note.chapter.escaped)</h3>"
             for (part,p) in note.passages.enumerated() {
                 html += "<article data-page='\(note.id)' data-part='\(part)'>"
-                html += narrative(p,quick:first.isQuick)
+                html += narrative(p,quick:first.isQuick,crop:crop)
                 if let baseline=p.baseline {
                     html+="<aside><strong>核对续训起点</strong><p>\(baseline.escaped)</p></aside>"
                 }
@@ -229,10 +247,10 @@ enum ArticleHTML {
                 for (position,asset) in (p.illustrations ?? []).enumerated() {
                     let collapsed = position > 0 && (p.illustrations?.count ?? 0) > 2
                     html += "<div class='exhibit' id='\(asset.key)'>"
-                    if collapsed { html += "<details><summary>展开\(asset.label)　\(String(asset.read.prefix(36)).escaped)…</summary>" }
-                    html += "<div class='kicker'>\(asset.label)　/　P\(asset.page+1)</div>"
+                    if collapsed { html += "<details><summary>展开\(asset.label.escaped)　\(String(asset.read.prefix(36)).escaped)…</summary>" }
+                    html += "<div class='kicker'>\(asset.label.escaped)　/　P\(asset.page+1)</div>"
                     if let jpeg = crop(asset.page,asset.crop) {
-                        html += "<figure><img alt='\(asset.label)' src='data:image/jpeg;base64,\(jpeg)'></figure>"
+                        html += "<figure data-original='\(asset.page)'><img alt='\(asset.label.escaped.replacingOccurrences(of:"'",with:"&#39;"))' \(jpeg.attributes)></figure>"
                     }
                     html += "<figcaption>\(asset.read.escaped)</figcaption>"
                     if let rows = asset.rows {
@@ -282,7 +300,7 @@ enum ArticleHTML {
                             html+="</tr>"
                         }
                         html+="</table></div>"
-                        if let jpeg=crop(a.page,a.crop) { html+="<figure><img alt='原表' src='data:image/jpeg;base64,\(jpeg)'></figure>" }
+                        if let jpeg=crop(a.page,a.crop) { html+="<figure data-original='\(a.page)'><img alt='原表' \(jpeg.attributes)></figure>" }
                         html+="</details>"
                     }
                     if first.isQuick { html+="</details>" }

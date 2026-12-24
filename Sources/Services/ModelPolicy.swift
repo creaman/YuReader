@@ -45,6 +45,11 @@ struct ModelPolicy {
     func outputLimit(_ requested:Int) -> Int {
         directStudy ? min(12000, max(4096, requested)) : requested + reserve
     }
+    // Reasoning and structured responses share the provider's limit.
+    var studyRetryLimit:Int? {
+        guard forStudy, provider == .bailian, name == "qwen4-max" else {return nil}
+        return 32768 - reserve
+    }
     var reserve:Int {
         switch provider {
         case .openAI where name.hasPrefix("gpt-6"): return 2048

@@ -12,6 +12,14 @@ struct PDFPosition: Codable, Equatable {
     }
 }
 
+struct ArticleBookmark: Codable, Equatable {
+    var section = 0
+    var fraction = 0.0
+    var folds: [Int]?
+    var block: Int?
+    var offset: Double?
+}
+
 struct ReadingPlace: Codable, Equatable {
     let id: String
     var page = 0
@@ -25,6 +33,9 @@ struct ReadingPlace: Codable, Equatable {
     var rightActive=false
     var section=0
     var sectionFraction:Double=0
+    var briefPosition:ArticleBookmark?
+    var deepPosition:ArticleBookmark?
+    var zoomByMode:[String:CGFloat]?
     var twoPages:Bool?
     var fitPage:Bool?
     var preferredWholePage:Bool?

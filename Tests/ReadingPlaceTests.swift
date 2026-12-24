@@ -7,7 +7,10 @@ import Foundation
         defer { defaults.removePersistentDomain(forName:suite) }
         precondition(ReadingPlace.load("a",defaults:defaults).page == 0)
         let a = ReadingPlace(id:"a",page:12,fraction:0.42,zoom:1.44,mode:.comparison,expanded:false,quick:false,
-                             synced:false,other:PDFPosition(page:8,fraction:0.6),section:3,sectionFraction:0.71)
+                             synced:false,other:PDFPosition(page:8,fraction:0.6),section:3,sectionFraction:0.71,
+                             briefPosition:ArticleBookmark(section:2,fraction:0.3,folds:[0,4],block:1,offset:0.21),
+                             deepPosition:ArticleBookmark(section:3,fraction:0.71,folds:[],block:2,offset:0.51),
+                             zoomByMode:["原文":1.2,"中文":1.5])
         var invalid=a
         invalid.section = -1
         invalid.sectionFraction=1.4

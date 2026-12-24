@@ -2,10 +2,22 @@ import SwiftUI
 import PDFKit
 
 @MainActor final class AskPDFView:PDFView {
+    let linkDelegate = PDFLinkDelegate()
     let highlights=HighlightController()
+    weak var citationReader: Reader?
+    weak var citationPopover: NSPopover?
+    var referenceEntry: PublicationReference?
+    let linkHover = LinkHover()
+    override var document: PDFDocument? {
+        willSet {
+            referenceEntry = nil
+            linkHover.removeFromSuperview()
+            citationPopover?.close()
+        }
+    }
     private(set) var resizing=false
     override func setFrameSize(_ newSize:NSSize) {
-        if newSize != frame.size {highlights.dismiss()}
+        if newSize != frame.size {highlights.dismiss();linkHover.removeFromSuperview();citationPopover?.close()}
         let previous=resizing
         resizing=true
         defer {resizing=previous}
@@ -14,19 +26,39 @@ import PDFKit
     var activate:(()->Void)?
     var zoomEnded:(()->Void)?
     override func mouseDown(with event:NSEvent) { activate?();super.mouseDown(with:event) }
-    override func scrollWheel(with event:NSEvent) { activate?();super.scrollWheel(with:event) }
+    override func scrollWheel(with event:NSEvent) { linkHover.removeFromSuperview();activate?();super.scrollWheel(with:event) }
     override func magnify(with event:NSEvent) {activate?();super.magnify(with:event);if event.phase == .ended {zoomEnded?()}}
     // PDFKit routes contextual clicks to private document subviews as well.
     private var contextMonitor:Any?
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if let contextMonitor {NSEvent.removeMonitor(contextMonitor);self.contextMonitor=nil}
-        guard window != nil else {return}
-        contextMonitor=NSEvent.addLocalMonitorForEvents(matching:[.rightMouseDown,.rightMouseUp,.leftMouseDown]) { [weak self] event in
-            guard let self,event.type != .leftMouseDown || event.modifierFlags.contains(.control),
-                  let window=self.window,event.window === window,let content=window.contentView,
+        guard window != nil else {citationPopover?.close();return}
+        contextMonitor=NSEvent.addLocalMonitorForEvents(matching:[.rightMouseDown,.rightMouseUp,.leftMouseDown,.mouseMoved,.keyDown]) { [weak self] event in
+            guard let self, self.citationReader?.discovering != true else {return event}
+            if event.type == .keyDown {
+                if event.keyCode == 53, self.citationPopover?.isShown == true { self.citationPopover?.close(); return nil }
+                return event
+            }
+            if event.type == .leftMouseDown || event.type == .rightMouseDown,
+               let popover = self.citationPopover, event.window !== popover.contentViewController?.view.window {
+                popover.close()
+            }
+            guard let window=self.window,event.window === window else { return event }
+            guard let content=window.contentView,
                   let hit=content.hitTest(content.superview?.convert(event.locationInWindow,from:nil) ?? event.locationInWindow),
-                  hit === self || hit.isDescendant(of:self) else {return event}
+                  hit === self || hit.isDescendant(of:self) else {
+                if event.type == .mouseMoved { self.linkHover.removeFromSuperview() }
+                return event
+            }
+            if event.type == .mouseMoved {
+                self.hoverCitation(at:self.convert(event.locationInWindow,from:nil))
+                return event
+            }
+            if event.type == .leftMouseDown, !event.modifierFlags.contains(.control) {
+                guard event.clickCount == 1 else { return event }
+                return self.presentCitation(at:self.convert(event.locationInWindow,from:nil)) ? nil : event
+            }
             self.highlights.dismiss()
             return nil
         }
@@ -165,10 +197,14 @@ extension Reader {
         }
     }
 
-    func askAbout(_ index:Int) {
+    func askAbout(_ index:Int,excerpt:String?=nil) {
         guard let paper,notes.indices.contains(index), !needsSetup(.reading) else {return}
         asking=true
         guard !chat.busy else {return}
+        if excerpt != nil && (!chat.draft.isEmpty || chat.focus != nil) {
+            chat.message="已保留当前草稿或选区，请先处理后再引用选文。"
+            return
+        }
         let context=ReadingContext(document:paper.id,note:notes[index])
         if !context.applies(to:chat.thread) {
             guard chat.draft.isEmpty,chat.keywords.isEmpty,chat.focus==nil else {
@@ -181,6 +217,9 @@ extension Reader {
         chat.focus=nil
         chat.message=""
         chat.reading=context
+        if let excerpt {
+            chat.draft="关于「"+String(excerpt.prefix(800))+"」，"
+        }
     }
 
     func askAnnotation(_ row:AnnotationRow) {

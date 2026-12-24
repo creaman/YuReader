@@ -38,6 +38,8 @@ import CryptoKit
         let id = rows[0].id
         try Library.save(rows,to:source.appendingPathComponent("papers.json"))
         try Library.save(Organizer(groups:[Shelf(name:"测试",members:[id])],stars:[id]),to:source.appendingPathComponent("collections.json"))
+        let subscriptions = source.appendingPathComponent(TopicArchive.filename)
+        try Library.save(TopicArchive(topics:[ResearchTopic(name:"Test",field:.title,term:"test")],seen:["123"]),to:subscriptions)
         let quickFile = source.appendingPathComponent(id+"/quick.json")
         let intact = try Data(contentsOf:quickFile)
         var bad = try JSONDecoder().decode([Note].self,from:intact)
@@ -54,7 +56,7 @@ import CryptoKit
         for paper in rows {
             precondition(fm.contentsEqual(atPath:source.appendingPathComponent(paper.id+"/translated.pdf").path,andPath:destination.appendingPathComponent(paper.id+"/translated.pdf").path))
         }
-        for file in ["papers.json","collections.json",id+"/Highlights.json",id+"/metadata.json",id+"/source.pdf",id+"/translated.pdf",id+"/quick.json",id+"/notes.json"] {
+        for file in ["papers.json","collections.json",TopicArchive.filename,id+"/Highlights.json",id+"/metadata.json",id+"/source.pdf",id+"/translated.pdf",id+"/quick.json",id+"/notes.json"] {
             for root in [old,destination] {
                 precondition(fm.contentsEqual(atPath:source.appendingPathComponent(file).path,andPath:root.appendingPathComponent(file).path))
             }
@@ -67,6 +69,23 @@ import CryptoKit
             do { _ = try LibraryBackup.restore(backup,to:destination); fatalError("bad backup accepted") }
             catch {precondition(fm.contentsEqual(atPath:original.path,andPath:destination.appendingPathComponent(id+"/quick.json").path))}
         }
+        let archived = backup.appendingPathComponent(TopicArchive.filename)
+        try Library.save(TopicArchive(),to:archived)
+        reject()
+        try fm.removeItem(at:archived)
+        let manifest = backup.appendingPathComponent("manifest.json")
+        let modern = try Data(contentsOf:manifest)
+        var legacy = try JSONSerialization.jsonObject(with:modern) as! [String:Any]
+        legacy["version"] = 1
+        var hashes = legacy["hashes"] as! [String:String]
+        hashes.removeValue(forKey:TopicArchive.filename)
+        legacy["hashes"] = hashes
+        try JSONSerialization.data(withJSONObject:legacy).write(to:manifest)
+        _ = try LibraryBackup.restore(backup,to:destination)
+        precondition(fm.contentsEqual(atPath:subscriptions.path,andPath:destination.appendingPathComponent(TopicArchive.filename).path))
+        print("PASS subscriptions, tamper rejection, 1.0 restore preserves follows")
+        try modern.write(to:manifest)
+        try fm.copyItem(at:subscriptions,to:archived)
         try Data("[]".utf8).write(to:file)
         reject()
         try fm.removeItem(at:file)

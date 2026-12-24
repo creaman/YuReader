@@ -84,7 +84,12 @@ struct Study {
             } catch is OutputTruncated {
                 if attempt==2 { throw ReaderError("回复截断，请重试该任务。") }
                 // Reasoning can consume the entire output allowance before the JSON is complete.
-                budget = max(budget, min(12000, budget + 4096))
+                if let retry=(image == nil ? client : vision ?? client).policy.studyRetryLimit {
+                    if budget >= retry { throw ReaderError("回复截断，请重试该任务。") }
+                    budget=retry
+                } else {
+                    budget=max(budget,min(12000,budget+4096))
+                }
             }
             try await Task.sleep(nanoseconds:500_000_000)
         }

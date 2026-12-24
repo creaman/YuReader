@@ -9,6 +9,7 @@ import Foundation
         var first = PaperImport(papers: [], organizer: Organizer(groups: [a,b]), destination: a.id)
         first.insert(original)
         precondition(first.papers.first(where:{$0.id==copy.id})?.title == original.title)
+        precondition(first.organizer.unread == [original.id])
         first.insert(copy)
         first.insert(another)
         precondition(first.added == 2 && first.reused == 1)

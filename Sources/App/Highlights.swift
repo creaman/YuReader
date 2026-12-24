@@ -253,7 +253,7 @@ private final class ReaderInk:PDFAnnotation {}
     }
 
     private func handle(_ event:NSEvent)->NSEvent? {
-        guard let view else {return event}
+        guard let view, view.citationReader?.discovering != true else {return event}
         if event.type == .keyDown {
             if event.window !== view.window || event.window?.firstResponder is NSTextView {return event}
             if let history,view.window != nil,!view.isHiddenOrHasHiddenAncestor,

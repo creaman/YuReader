@@ -29,6 +29,19 @@ struct HelpView: NSViewRepresentable {
 
     // Only the bundled help page can request these fixed local resources.
     final class Coordinator:NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+        private var keyMonitor: Any?
+        deinit { if let keyMonitor { NSEvent.removeMonitor(keyMonitor) } }
+
+        func installKeyMonitor(for view: WKWebView) {
+            keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak view] event in
+                guard let view, let window = view.window, window.isKeyWindow,
+                      event.window === window,
+                      event.modifierFlags.intersection([.command,.option,.control,.shift]) == .command,
+                      event.charactersIgnoringModifiers?.lowercased() == "f" else { return event }
+                HelpView.focusSearch()
+                return nil
+            }
+        }
         func userContentController(_ controller:WKUserContentController, didReceive message:WKScriptMessage) {
             guard message.frameInfo.isMainFrame, let action = message.body as? String,
                   let url = message.webView?.url,
@@ -57,6 +70,7 @@ struct HelpView: NSViewRepresentable {
         configuration.websiteDataStore = .nonPersistent()
         let view=WKWebView(frame:.zero,configuration:configuration)
         Self.browser=view
+        context.coordinator.installKeyMonitor(for: view)
         view.navigationDelegate=context.coordinator
         if let page=Bundle.main.url(forResource:"help",withExtension:"html") {
             view.loadFileURL(page,allowingReadAccessTo:page)
@@ -90,9 +104,6 @@ struct HelpCommands: Commands {
                 .keyboardShortcut("/",modifiers:[.command,.shift])
             Button("隐私与数据安全") { HelpView.navigate(.privacy); openWindow(id:"help") }
             Button("开源许可与致谢") { HelpView.navigate(.licenses); openWindow(id:"help") }
-            Divider()
-            Button("项目主页") { NSWorkspace.shared.open(ProjectURL.home) }
-            Button("意见反馈") { NSWorkspace.shared.open(ProjectURL.feedback) }
         }
     }
 }

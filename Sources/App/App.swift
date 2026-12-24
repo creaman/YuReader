@@ -5,7 +5,8 @@ import PDFKit
     weak var reader: Reader?
     weak var queue: JobQueue?
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if reader?.transferring == true {return .terminateCancel}
+        if reader?.transferring == true || reader?.download.saving == true {return .terminateCancel}
+        reader?.download.cancel()
         let components = Components.shared
         guard (queue?.count ?? 0) > 0 || !components.running.isEmpty else { return .terminateNow }
         queue?.suspend()
@@ -18,6 +19,7 @@ import PDFKit
         }
         return .terminateLater
     }
+
 }
 
 private enum AppearanceMode: String, CaseIterable {
@@ -42,6 +44,7 @@ private let appName = Bundle.main.object(forInfoDictionaryKey:"CFBundleDisplayNa
 @main struct YuReaderApp: App {
     @NSApplicationDelegateAdaptor(AppLifecycle.self) private var lifecycle
     @StateObject private var reader = Reader()
+    @Environment(\.openWindow) private var openWindow
     @AppStorage("appearance") private var appearance = AppearanceMode.auto
     var body: some Scene {
         Window(appName, id: "reader") {
@@ -53,33 +56,23 @@ private let appName = Bundle.main.object(forInfoDictionaryKey:"CFBundleDisplayNa
                 .onReceive(NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)) { _ in reader.remember() }
                 .onOpenURL { reader.add($0) }
         }.defaultSize(width: 1380, height: 890)
+        .commandsRemoved()
         .commands {
-            CommandGroup(after:.textEditing) {
-                Button("查找…"){
-                    if HelpView.isActive {HelpView.focusSearch()}
-                    else {reader.showFind()}
-                }.keyboardShortcut("f")
-                Button("下一处匹配"){if !HelpView.isActive {reader.findNext(1)}}.keyboardShortcut("g")
-                Button("上一处匹配"){if !HelpView.isActive {reader.findNext(-1)}}.keyboardShortcut("G",modifiers:[.command,.shift])
+            CommandGroup(replacing:.newItem) {
+                Button("导入 PDF…") { openWindow(id:"reader"); reader.choose() }.keyboardShortcut("o")
+                Button("发现论文") { openWindow(id:"reader"); reader.showDiscovery() }
             }
             CommandGroup(after:.sidebar) {
                 Button("快速切换论文…") {
-                    guard !HelpView.isActive,reader.infoDraft==nil else {return}
+                    guard reader.infoDraft == nil else {return}
+                    openWindow(id:"reader")
                     reader.switching.toggle()
                 }.keyboardShortcut("k")
-                Button("定位当前论文") {if !HelpView.isActive {reader.locateCurrent()}}.keyboardShortcut("l")
-            }
-            CommandGroup(replacing: .newItem) {
-                Button("导入 PDF…") { reader.choose() }.keyboardShortcut("o")
-                Button("论文信息…") {
-                    guard !HelpView.isActive,reader.infoDraft==nil else {return}
-                    if let paper=reader.paper {reader.openInfo(paper)}
-                    else {reader.showNotice("请先打开一篇论文")}
-                }.keyboardShortcut("i")
             }
         }
         Window("柚读使用帮助",id:"help") { HelpView().frame(minWidth:420,minHeight:380) }
             .defaultSize(width:850,height:660)
+            .commandsRemoved()
         Settings { ModelSettings().environmentObject(reader) }
             .commands { HelpCommands() }
     }
@@ -90,15 +83,26 @@ struct Workspace: View {
     @EnvironmentObject var reader: Reader
     var body: some View {
         NavigationSplitView(columnVisibility:$reader.columns) {
-            LibrarySidebar().navigationSplitViewColumnWidth(min:215,ideal:264,max:370)
+            LibrarySidebar().navigationSplitViewColumnWidth(min:215,ideal:264,max:335)
         } detail: {
-            Group {
+            ZStack {
                 if let paper = reader.paper {
-                    ReadingDesk(paper:paper).navigationTitle(paper.title)
-                } else {
-                    LibraryWelcome().navigationTitle(appName)
+                    ReadingDesk(paper:paper)
+                        .opacity(reader.discovering ? 0 : 1)
+                        .allowsHitTesting(!reader.discovering)
+                        .accessibilityHidden(reader.discovering)
+                        .disabled(reader.discovering)
+                } else if !reader.discovering {
+                    LibraryWelcome()
                 }
-            }.modifier(ReadingDrop())
+                if reader.discovering {
+                    DiscoveryPage(model:reader.inspectingReference ? reader.discovery.references : reader.discovery.search,
+                                  home:reader.discovery.home, translations:reader.discovery.translations, shelf:reader.discovery.shelf)
+                        .id(reader.inspectingReference)
+                        .background(Color(nsColor:.windowBackgroundColor))
+                }
+            }.navigationTitle(reader.discovering ? "发现论文" : reader.paper?.title ?? appName)
+             .modifier(ReadingDrop())
         }
         .overlay(alignment:.bottom) {
             ReadingFeedback().padding(.bottom,46)
@@ -119,6 +123,7 @@ struct Workspace: View {
         .onChange(of:reader.modelSettingsPage) {
             if reader.modelSettingsPage != nil { openSettings() }
         }
+        .modifier(TopicPresentation(shelf:reader.discovery.shelf))
         .sheet(item:$reader.infoDraft) { draft in
             PaperInfoView(draft:draft).environmentObject(reader)
         }
@@ -148,8 +153,10 @@ private struct LibraryWelcome: View {
             Text("柚读").font(.system(size:26,weight:.semibold)).padding(.top,10)
             Text(empty ? "将 PDF 拖到这里，开始阅读" : "从侧边栏选择一篇论文，或将 PDF 拖到这里")
                 .foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.top,9)
-            Button("导入 PDF…") { reader.choose() }
-                .buttonStyle(.borderedProminent).controlSize(.large).padding(.top,24)
+            HStack(spacing:12) {
+                Button("导入 PDF…") { reader.choose() }.buttonStyle(.borderedProminent)
+                Button("发现论文") { reader.showDiscovery() }
+            }.controlSize(.large).padding(.top,24)
             if empty {
                 Text("本地阅读和批注无需配置。翻译、解读和问答需连接模型服务。")
                     .font(.callout).foregroundStyle(.secondary).padding(.top,18)
@@ -229,13 +236,55 @@ private struct TranslationButton: View {
     }
 }
 
+private struct AppearanceButton: NSViewRepresentable {
+    @Binding var appearance: AppearanceMode
+
+    final class Button: NSButton {
+        var selection: Binding<AppearanceMode>?
+        @objc func presentMenu() {
+            guard let selection, window != nil else { return }
+            let menu = NSMenu(title:"外观")
+            for mode in AppearanceMode.allCases {
+                let item = menu.addItem(withTitle:mode.label,action:#selector(choose(_:)),keyEquivalent:"")
+                item.target = self
+                item.representedObject = mode.rawValue
+                item.state = selection.wrappedValue == mode ? .on : .off
+                item.image = NSImage(systemSymbolName:mode.icon,accessibilityDescription:mode.label)
+            }
+            let y = isFlipped ? bounds.maxY + 5 : bounds.minY - 5
+            menu.popUp(positioning:nil,at:NSPoint(x:bounds.maxX-menu.size.width,y:y),in:self)
+        }
+        @objc private func choose(_ item:NSMenuItem) {
+            if let raw = item.representedObject as? String, let mode = AppearanceMode(rawValue:raw) {
+                selection?.wrappedValue = mode
+            }
+        }
+    }
+    func makeNSView(context:Context) -> Button {
+        let button = Button()
+        button.title = ""
+        button.isBordered = false
+        button.imagePosition = .imageOnly
+        button.target = button
+        button.action = #selector(Button.presentMenu)
+        button.setAccessibilityLabel("外观")
+        return button
+    }
+    func updateNSView(_ button:Button,context:Context) {
+        button.selection = $appearance
+        button.toolTip = "外观 · " + appearance.label
+        button.setAccessibilityValue(appearance.label)
+        button.image = NSImage(systemSymbolName:appearance.icon,accessibilityDescription:appearance.label)
+    }
+}
+
 struct ActionBar: View {
     @EnvironmentObject var reader: Reader
     @AppStorage("appearance") private var appearance = AppearanceMode.auto
 
     var body: some View {
         HStack(spacing:10) {
-            if reader.paper != nil {
+            if !reader.discovering && reader.paper != nil {
                 TranslationButton().frame(width:88)
                 Group {
                     if let job=reader.activeStudy(reader.current) {
@@ -273,15 +322,7 @@ struct ActionBar: View {
             }.help("后台任务和诊断日志")
              .popover(isPresented:$reader.showQueue,arrowEdge:.bottom) { QueuePanel().environmentObject(reader) }
             Divider().frame(height:17)
-            Menu {
-                Picker("外观", selection:$appearance) {
-                    ForEach(AppearanceMode.allCases,id:\.self) { mode in
-                        Label(mode.label,systemImage:mode.icon).tag(mode)
-                    }
-                }.pickerStyle(.inline)
-            } label: { Image(systemName:appearance.icon).frame(width:22,height:24) }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-            .help("外观 · " + appearance.label).accessibilityLabel("外观").accessibilityValue(appearance.label)
+            AppearanceButton(appearance:$appearance).frame(width:24,height:24)
             SettingsLink { Image(systemName:"gearshape").frame(width:22,height:24) }.help("设置").accessibilityLabel("设置")
         }.labelStyle(.titleAndIcon).buttonStyle(.borderless).controlSize(.regular)
          .tint(.primary).fixedSize().padding(.horizontal,16)
@@ -411,27 +452,23 @@ struct ReadingDesk: View {
     @ViewBuilder var notesPanel: some View {
         if reader.complete {
             VStack(spacing:0) {
-                if !reader.briefNotes.isEmpty && !reader.deepNotes.isEmpty {
-                    Picker("解读模式",selection:Binding(get:{reader.quickSelected},set:{reader.selectArticle($0)})) {
-                        Text("速读").tag(true)
-                        Text("精读").tag(false)
-                    }.labelsHidden().pickerStyle(.segmented).frame(width:164).padding(.vertical,8)
-                    Divider()
-                }
+                ArticleBar()
                 NotesPane(reader:reader).frame(maxWidth:.infinity,maxHeight:.infinity)
             }.background(.background)
         }
     }
 }
 
-private struct ResizeCursor: NSViewRepresentable {
+struct ResizeCursor: NSViewRepresentable {
+    var vertical = false
     final class Handle: NSView {
+        var vertical = false
         override func resetCursorRects() {
             super.resetCursorRects()
-            addCursorRect(bounds,cursor:.resizeLeftRight)
+            addCursorRect(bounds,cursor:vertical ? .resizeUpDown : .resizeLeftRight)
         }
         override func hitTest(_ point:NSPoint) -> NSView? { nil }
     }
-    func makeNSView(context:Context) -> Handle { Handle() }
+    func makeNSView(context:Context) -> Handle { let v = Handle(); v.vertical = vertical; return v }
     func updateNSView(_ view:Handle,context:Context) {}
 }

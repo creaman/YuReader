@@ -62,6 +62,10 @@ enum EngineMode: String, Codable { case auto }
             precondition(body[limit == "max_tokens" ? "max_completion_tokens":"max_tokens"] == nil)
             precondition((body["temperature"] != nil) == (type == .custom))
         }
+        let qwen = ModelPolicy(provider:.bailian,model:"qwen4-max",forStudy:true)
+        precondition(qwen.outputLimit(5400)==9496 && qwen.outputLimit(qwen.studyRetryLimit!)==32768)
+        precondition(ModelPolicy(provider:.bailian,model:"qwen4-max").studyRetryLimit==nil)
+        precondition(ModelPolicy(provider:.custom,model:"qwen4-max",forStudy:true).studyRetryLimit==nil)
         let flash = ModelPolicy(provider:.deepSeek,model:"deepseek-flash",forStudy:true)
         for (requested,expected) in [(1500,4096),(5400,5400),(9496,9496),(13592,12000)] {
             let body = flash.body(["reasoning_effort":"high","max_completion_tokens":requested])

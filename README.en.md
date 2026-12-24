@@ -1,16 +1,18 @@
 # YuReader · 柚读
 
-**1.0.0 · Build 101**　 Apple Silicon · macOS 14+ · AGPL-3.0-only
+**1.1.0 · Build 111**　 Apple Silicon · macOS 14+ · AGPL-3.0-only
 
 [Website](https://yureader.xueqiusoft.com/) · [中文](README.md) · [User guide](Docs/GUIDE.md) · [Build](Docs/BUILD.md) · [Privacy](Docs/PRIVACY.md) · [Third-party notices](Docs/THIRD_PARTY.md)
 
 A native macOS paper reader for Apple Silicon. Skim a paper, read the Chinese translation beside the original, then follow citations back to the PDF. The interface and detailed guides are in Chinese.
 
+Search arXiv by title, author, category or ID. Review abstracts, follow topics and add versioned PDFs to your library. Citation previews check the local library first. Chinese queries and abstract translation use your configured reading model.
+
 ## Get YuReader
 
-Download the signed `YuReader.dmg` and checksum from [GitHub Releases](https://github.com/creaman/YuReader/releases/latest). Quit YuReader, open the image and drag the app to Applications. Verify Build 101 in About YuReader.
+Download the signed `YuReader.dmg` and checksum from [GitHub Releases](https://github.com/creaman/YuReader/releases/latest). Quit YuReader, open the image and drag the app to Applications. Check the installed version and build in About YuReader.
 
-**Upgrading from Build 99 or 100?** Download manually. The tag remains v1.0.0, so the update checker may report that you are up to date. Finish pending tasks and back up your library first. Previous model settings do not migrate. Have your API keys ready, add services again, assign models and review indexing preferences. Keep your existing library.
+Finish pending tasks and back up your library before upgrading. Version 1.1 can restore 1.0 backups. New backups include followed topics and require a reader that supports the new format.
 
 ![Original and Chinese PDFs in YuReader, using a purpose-written example](Docs/images/reading.png)
 
@@ -31,7 +33,7 @@ Building YuReader requires macOS 14 or later on Apple Silicon and Xcode Command 
 git clone https://github.com/creaman/YuReader.git
 cd YuReader
 ./build.sh --app
-open build/1.0.0/YuReader.app
+open build/1.1.0/YuReader.app
 ```
 
 Local builds use an ad hoc signature. The first build fetches a checksum-verified private runtime archive. No system Python or Docker installation is required to build or use the app. Back up your library before testing. Backups exclude API keys.

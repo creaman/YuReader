@@ -13,6 +13,7 @@ private enum SidebarItem: Transferable {
 private final class DropHighlight: ObservableObject {
     @Published var target: String?
     @Published var hovered:String?
+    @Published var group:String?
 }
 
 extension Reader {
@@ -36,6 +37,7 @@ extension Reader {
         let remaining = papers.filter { $0.id != paper.id }
         var revised = organizer
         revised.stars.remove(paper.id)
+        revised.unread?.remove(paper.id)
         for i in revised.groups.indices { revised.groups[i].members.remove(paper.id) }
         do {
             try Library.save(revised,to:Self.groupsFile)
@@ -156,6 +158,8 @@ struct LibrarySidebar: View {
     @Environment(\.colorScheme) private var scheme
     @StateObject private var highlight = DropHighlight()
     @EnvironmentObject var reader: Reader
+    @AppStorage("sidebar.split") private var split = 0.48
+    @GestureState private var shift: CGFloat = 0
     var results:[Paper] {reader.libraryResults}
     var sortMenu:some View {
         Menu {
@@ -205,22 +209,25 @@ struct LibrarySidebar: View {
         if reader.matches(id,destination) {reader.showNotice("已加入「"+PaperImport.label(destination,in:reader.organizer)+"」")}
         return true
     }
-    private func filter(_ id:String,_ name:String,_ icon:String,_ count:Int, tint:Color = .blue) -> some View {
+    private func filter(_ id:String,_ name:String,_ icon:String,_ count:Int, tint:Color = .blue, group:Shelf? = nil) -> some View {
         let targeted = highlight.target == id
-        return HStack(spacing:8) {
+        return HStack(spacing:4) {
             Image(systemName:icon)
                 .font(.system(size:13,weight:.regular))
                 .foregroundStyle(reader.scope == id ? Color.primary : tint)
                 .frame(width:18)
-            Text(name).lineLimit(1)
+            Text(name).lineLimit(1).padding(.leading,4)
             Spacer(minLength:2)
             if targeted {
                 Image(systemName:"plus.circle.fill").accessibilityLabel("松开以加入")
                     .frame(width:24)
             } else {
                 Text(String(count)).monospacedDigit().font(.caption).foregroundStyle(.secondary)
-                    .frame(minWidth:24)
+                    .frame(minWidth:24,alignment:.trailing)
             }
+            if let group {
+                SidebarActions(name:name,hovered:highlight.group == id) { groupActions(group) }
+            } else { Color.clear.frame(width:24,height:28) }
         }
         .padding(.horizontal,6)
         .frame(maxWidth:.infinity,minHeight:30)
@@ -239,17 +246,27 @@ struct LibrarySidebar: View {
         .listRowInsets(EdgeInsets(top:1,leading:4,bottom:1,trailing:4))
         .tag(id)
     }
+    @ViewBuilder private func groupActions(_ group:Shelf) -> some View {
+        Button("重命名分组…",systemImage:"pencil") { reader.editShelf(group) }
+        Button("删除分组…",systemImage:"trash",role:.destructive) { reader.deleteShelf(group) }
+    }
     func groupRow(_ group:Shelf) -> some View {
-        filter(group.id,group.name,reader.scope == group.id ? "folder.fill" : "folder",group.members.count)
-            .contextMenu {
-                Button("重命名分组…") { reader.editShelf(group) }
-                Button("删除分组…",role:.destructive) { reader.deleteShelf(group) }
+        filter(group.id,group.name,reader.scope == group.id ? "folder.fill" : "folder",group.members.count,group:group)
+            .onHover { inside in
+                if inside { highlight.group = group.id }
+                else if highlight.group == group.id { highlight.group = nil }
             }
     }
     func paperRow(_ item:Paper) -> some View {
         let starred = reader.organizer.stars.contains(item.id)
         return HStack(alignment:.top,spacing:8) {
-            Image(systemName:"doc.richtext").foregroundStyle(.secondary).padding(.top,2)
+            Image(systemName:"doc.richtext").font(.system(size:13)).foregroundStyle(.secondary).padding(.top,2)
+                .overlay(alignment:.topLeading) {
+                    if reader.organizer.unread?.contains(item.id) == true {
+                        Circle().fill(Color.green).frame(width:6,height:6).offset(x:-8,y:7)
+                            .accessibilityLabel("尚未打开")
+                    }
+                }
             VStack(alignment:.leading,spacing:5) {
                 Text(item.title).lineLimit(2).foregroundStyle(scheme == .dark ? Color.white : Color.primary).help(item.title + "\n" + (reader.summaries[item.id]?.caption ?? "\(item.pages) 页"))
                 let detail=reader.summaries[item.id]?.caption ?? "\(item.pages) 页"
@@ -279,7 +296,6 @@ struct LibrarySidebar: View {
         .contextMenu {
             Button("论文信息…") { reader.openInfo(item) }
             Divider()
-            Button(starred ? "取消收藏" : "收藏") { reader.star(item.id) }
             Menu("管理分组") {
                 ForEach(reader.organizer.groups) { g in
                     let included = g.members.contains(item.id)
@@ -310,10 +326,20 @@ struct LibrarySidebar: View {
         }
     }
     var body: some View {
-        VStack(spacing:0) {
-            List(selection: Binding<String?>(get: { reader.scope }, set: { id in
-                if let id, id != reader.scope { reader.changeScope(id) }
+        GeometryReader { proxy in
+          let height = max(1,proxy.size.height)
+          let fraction = min(0.65,max(0.30,split + shift / height))
+          VStack(spacing:0) {
+            List(selection: Binding<String?>(get: { reader.discovering ? nil : reader.scope }, set: { id in
+                guard let id else { return }
+                reader.returnToLibrary()
+                if id != reader.scope { reader.changeScope(id) }
             })) {
+                DiscoveryRows(shelf:reader.discovery.shelf)
+                    .selectionDisabled()
+                    .listRowInsets(EdgeInsets(top:2,leading:0,bottom:0,trailing:0))
+                Text("论文库").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                    .padding(.leading,6).selectionDisabled()
                 filter("all","全部论文","books.vertical",reader.papers.count)
                 filter("recent","最近阅读","clock",reader.browser.recent.count,tint:.teal)
                 filter("stars","我的收藏","star",reader.organizer.stars.count,tint:.orange)
@@ -323,10 +349,10 @@ struct LibrarySidebar: View {
                     Text("分组").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                     Spacer()
                     Button { reader.editShelf() } label: {
-                        Image(systemName:"folder.badge.plus").font(.system(size:15,weight:.regular))
+                        DiscoveryIcon(symbol:"plus")
                             .frame(width:24,height:28).contentShape(Rectangle())
                     }
-                    .buttonStyle(.borderless).help("新建分组").accessibilityLabel("新建分组")
+                    .buttonStyle(.plain).help("新建分组").accessibilityLabel("新建分组")
                     .keyboardShortcut("n",modifiers:[.command,.shift])
                 }
                 .padding(.horizontal,6)
@@ -335,23 +361,23 @@ struct LibrarySidebar: View {
                 ForEach(reader.organizer.groups) { group in groupRow(group) }
             }
             .listStyle(.sidebar)
-            .frame(height:218 + CGFloat(min(reader.organizer.groups.count,5))*32)
+            .frame(height:height * fraction)
             Divider()
             VStack(spacing: 0) {
                 let items = results
                 HStack(spacing:6) {
                     LibrarySearchField(text:$reader.search)
                         .help("在当前分组搜索标题、作者、年份、刊会、DOI、arXiv 或文件名")
-                    if let id=reader.current, !items.contains(where:{$0.id==id}) {
+                    if reader.current != nil {
                         Button {reader.locateCurrent()} label:{Image(systemName:"scope")}
-                            .buttonStyle(.plain).help("定位当前论文 ⌘L")
+                            .buttonStyle(.plain).accessibilityLabel("定位当前论文").help("定位当前论文")
                     }
                     sortMenu
                 }.padding(10)
                 let selection = Binding<String?>(
-                    get: { LibrarySelection.highlighted(reader.current, in:items) },
+                    get: { reader.discovering ? nil : LibrarySelection.highlighted(reader.current, in:items) },
                     set: { id in
-                        guard let id, id != reader.current, items.contains(where: { $0.id == id }) else { return }
+                        guard let id, reader.discovering || id != reader.current, items.contains(where: { $0.id == id }) else { return }
                         reader.select(id)
                     }
                 )
@@ -387,6 +413,19 @@ struct LibrarySidebar: View {
             }
             .dropDestination(for: URL.self) { urls, _ in drop(urls.map(SidebarItem.file), into: reader.scope=="recent" ? "all":reader.scope) }
                 isTargeted: { target("list", active: $0) }
+          }
+          .overlay(alignment:.top) {
+              Color.clear.frame(height:10).contentShape(Rectangle())
+                  .background(ResizeCursor(vertical:true))
+                  .gesture(DragGesture(minimumDistance:2,coordinateSpace:.global)
+                      .updating($shift) { value,offset,_ in offset = value.translation.height }
+                      .onEnded { split = min(0.65,max(0.30,split + $0.translation.height / height)) })
+                  .onTapGesture(count:2) { split = 0.48 }
+                  .help("拖动调整侧栏高度，双击复位")
+                  .accessibilityElement().accessibilityLabel("侧栏分隔线")
+                  .accessibilityAdjustableAction { split = min(0.65,max(0.30,split + ($0 == .increment ? 0.05 : -0.05))) }
+                  .offset(y:height * fraction - 5)
+          }
         }
     }
 }

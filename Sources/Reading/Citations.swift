@@ -14,7 +14,9 @@ extension Reader {
         // An original rectangle can guide scrolling, but cannot identify translated text.
         reveal(target ?? original,highlight:!chinese || target != nil)
         if chinese, target == nil, language != 0 {
-            showNotice(original.rect == nil ? "已定位到译文对应页" : "已定位到译文大致位置，请核对原文")
+            showNotice(original.rect == nil ? "已定位到译文对应页" : "已定位到译文大致位置，请核对原文",action:.back)
+        } else if language != 0 {
+            showNotice("第 \(original.page+1) 页",action:.back)
         }
     }
 

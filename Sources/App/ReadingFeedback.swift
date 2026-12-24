@@ -2,12 +2,13 @@ import SwiftUI
 
 struct ReaderNotice {
     enum Action {
-        case paper(String), article(String,Bool), translation(String), tasks
+        case paper(String), article(String,Bool), translation(String), tasks, back
         var label:String {
             switch self {
             case .paper: return "打开"
             case .article,.translation: return "查看"
             case .tasks: return "任务"
+            case .back: return "返回"
             }
         }
     }

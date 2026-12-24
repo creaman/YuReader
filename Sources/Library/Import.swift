@@ -21,6 +21,7 @@ struct Shelf: Identifiable, Codable {
 struct Organizer: Codable {
     var groups = [Shelf]()
     var stars = Set<String>()
+    var unread: Set<String>?
 }
 
 // A paper has one content-derived ID across the library and all its groups.
@@ -45,6 +46,9 @@ struct PaperImport {
         if byID[item.id] == nil {
             byID[item.id] = item
             papers.insert(item, at: 0)
+            if organizer.unread == nil { organizer.unread = [] }
+            organizer.unread?.insert(item.id)
+            updatedGroups = true
             added += 1
         } else {
             reused += 1

@@ -13,10 +13,10 @@ extension StorageSettings {
             do { try LibraryBackup.checkBackupFolder(url) }
             catch { state.message = error.localizedDescription; return }
             guard AppDialog.confirm("用「\(url.lastPathComponent)」替换当前论文库？",
-                "请只使用可信备份。校验通过后保留当前库副本，替换全部论文并退出。重新打开后可按需重建知识库。模型设置和问答记录不变。",
+                "请只使用可信备份。校验通过后保留当前库副本，替换论文库并退出。1.1 备份同时替换关注和已读状态，1.0 备份保留当前关注。重新打开后可按需重建知识库。模型设置和问答记录不变。",
                 action:"恢复并退出") else {return}
         }
-        guard !busy, !reader.chat.busy, reader.infoDraft == nil else {
+        guard !busy, !reader.discovery.shelf.busy, !reader.chat.busy, reader.infoDraft == nil else {
             state.message = "请先结束编辑、导入或后台任务。"
             return
         }

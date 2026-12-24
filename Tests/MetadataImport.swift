@@ -11,6 +11,21 @@ import CryptoKit
         setbuf(stdout,nil)
         NSApplication.shared.setActivationPolicy(.accessory)
         guard Library.root.path == ProcessInfo.processInfo.environment["TEST_LIBRARY"] else {fatalError()}
+        var local = PaperMetadata(originalFilename: "local.pdf", importedAt: Date())
+        local.title = .init(text: "自定标题", source: .manual)
+        local.doi = .init(text: "", source: .manual)
+        let publication = ArxivPaper(id: "1412.6980v9", title: "Adam", abstract: "Summary",
+                                     category: "", published: "2014", updated: "", authors: ["A"], doi: "10.1234/example")
+        publication.merge(into: &local)
+        precondition(local.title?.text == "自定标题" && local.doi?.text == "")
+        precondition(local.downloadedID == publication.id && local.abstract?.text == "Summary")
+        try publication.checkIdentity(of: local)
+        local.downloadedID = "1412.6980v8"
+        do {
+            try publication.checkIdentity(of: local)
+            fatalError("Identical bytes must not overwrite another version")
+        } catch is ReaderError {}
+        print("PASS manual metadata and conflicting version protection")
         let folder=URL(fileURLWithPath:CommandLine.arguments[1])
         let set=try JSONDecoder().decode([Item].self,from:Data(contentsOf:folder.appendingPathComponent("manifest.json")))
         precondition(set.count==30 && Set(set.map(\.hash)).count==30)

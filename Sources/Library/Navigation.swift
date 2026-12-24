@@ -35,7 +35,7 @@ extension Reader {
     }
 
     func layoutPDFs() {
-        guard !moving else { return }
+        guard !discovering, !moving else { return }
         moving = true
         defer { moving = false }
         for view in dual ? [pdf,second] : [pdf] {
@@ -115,10 +115,12 @@ extension Reader {
     }
 
     func didScroll(_ view:PDFView) {
+        (view as? AskPDFView)?.citationPopover?.close()
         (view as? AskPDFView)?.highlights.didScroll()
         guard (view as? AskPDFView)?.resizing != true else {return}
-        guard !moving, !layoutPending, view === pdf || (dual && view === second), let pos = position(in:view) else { return }
+        guard !discovering, !moving, !layoutPending, view === pdf || (dual && view === second), let pos = position(in:view) else { return }
         if dual && view !== activePDF && synced {return}
+        if case .back = notice?.action, abs(pos.fraction-anchor.fraction)>0.04 || pos.page != page {notice=nil}
         if dual && !synced && view === second {
             if otherPosition?.page != pos.page {recordReading()}
             otherPosition=PDFPosition(page:pos.page,fraction:pos.fraction)

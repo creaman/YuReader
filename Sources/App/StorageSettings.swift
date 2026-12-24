@@ -12,7 +12,7 @@ struct StorageSettings: View {
     @ObservedObject private var components = Components.shared
     @StateObject var state = StorageState()
 
-    var busy: Bool { reader.transferring || reader.importProgress != nil || reader.queue.count > 0 || !components.running.isEmpty }
+    var busy: Bool { reader.transferring || reader.download.active != nil || reader.importProgress != nil || reader.queue.count > 0 || !components.running.isEmpty }
 
     var body: some View {
         Section {
@@ -22,7 +22,7 @@ struct StorageSettings: View {
                 usage([Library.papers])
             }
             HStack {
-                Label("安装缓存与日志", systemImage: "archivebox")
+                Label("应用缓存与日志", systemImage: "archivebox")
                 Spacer()
                 usage(Library.clearableStorage)
                 Button("清理…", action: clearCache)
@@ -43,7 +43,7 @@ struct StorageSettings: View {
                 Button("备份论文库…") { transfer(restore:false) }.disabled(reader.papers.isEmpty)
                 Button("从备份恢复…") { transfer(restore:true) }
             }
-            Text("保存论文、分组、收藏、译文、解读与批注。备份未加密，不含密钥、会话、阅读位置或知识库索引。")
+            Text("保存论文、分组、收藏、译文、解读、批注、关注和已读状态。备份未加密，不含密钥、会话、阅读位置或知识库索引。")
                 .font(.caption).foregroundStyle(.secondary)
         }.disabled(busy)
         Section {
@@ -75,8 +75,9 @@ struct StorageSettings: View {
     }
 
     private func clearCache() {
-        guard confirm("清理安装缓存与日志？", "下载文件和诊断日志将移至废纸篓。保留论文、组件和模型。", "清理") else { return }
+        guard confirm("清理应用缓存与日志？", "安装缓存、热门论文缓存和诊断日志将移至废纸篓。保留论文、组件和模型。", "清理") else { return }
         do {
+            reader.discovery.home.clearCache()
             for url in Library.clearableStorage { try trash(url) }
             state.message = ""
         } catch { state.message = error.localizedDescription }
@@ -89,6 +90,7 @@ struct StorageSettings: View {
         guard confirm("恢复默认设置？", "清除已保存的服务、密钥及未保存的编辑，重置阅读布局、外观和任务设置。保留论文、阅读位置和已安装组件。", "恢复默认设置") else { return }
         do {
             try trash(Library.settings)
+            reader.articleSize=16
             Library.resetPreferences()
             reader.prefs = Preferences()
             reader.queue.setLimit(2)

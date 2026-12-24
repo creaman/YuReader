@@ -267,9 +267,9 @@ struct ReadingBar:View {
     private var navigation:some View {
         HStack(spacing:9) {
             Button { reader.navigate(forward:false) } label: { Image(systemName:"arrow.left") }
-                .keyboardShortcut("[").disabled(reader.trail.past.isEmpty).help("后退 ⌘[")
+                .disabled(reader.trail.past.isEmpty).help("后退")
             Button { reader.navigate(forward:true) } label: { Image(systemName:"arrow.right") }
-                .keyboardShortcut("]").disabled(reader.trail.future.isEmpty).help("前进 ⌘]")
+                .disabled(reader.trail.future.isEmpty).help("前进")
             Spacer(minLength:0)
             Button { reader.goActive(reader.activePage-1) } label: { Image(systemName:"chevron.left") }
                 .disabled(reader.activePage == 0).help("上一页")
@@ -299,9 +299,9 @@ struct ReadingBar:View {
                 Button { openOutline() } label: { Image(systemName:"list.bullet.indent") }
                     .help("论文目录").popover(isPresented:$nav.outline) { outlinePanel }
             }
-            Button {if find.visible {find.close()} else {reader.showFind()}} label:{
+            Button { reader.showFind() } label:{
                 Image(systemName:"magnifyingglass").foregroundStyle(find.visible ? Color.accentColor:Color.primary)
-            }.help("搜索 PDF ⌘F")
+            }.keyboardShortcut("f").help("搜索 PDF ⌘F")
         }.padding(.horizontal,10).frame(height:34)
     }
     var body:some View {

@@ -17,7 +17,7 @@ button:hover{background:color-mix(in srgb,var(--blue) 17%,transparent)}
 aside,blockquote{background:color-mix(in srgb,var(--blue) 6%,transparent);padding:14px 18px;border-radius:12px;margin:16px 0}
 aside strong{color:var(--blue);font-size:14px}aside p{margin:6px 0}
 blockquote{border-left:3px solid var(--blue);font-size:15px;border-radius:0 8px 8px 0}
-figure{margin:20px 0}figure img{margin:0 auto 8px}figcaption{color:GrayText;font-size:14px;line-height:1.6}
+figure{margin:20px 0}figure img{height:auto;margin:0 auto 8px}figcaption{color:GrayText;font-size:14px;line-height:1.6}
 ol{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px}
 li{padding:6px 12px;border:1px solid var(--edge);border-radius:8px}
 li+li:before{content:"→";margin-right:8px;color:var(--blue)}
@@ -165,6 +165,38 @@ body.offline #rail{display:block;position:fixed;top:98px;left:max(22px,calc(50vw
 .reading-actions details{margin:0;padding:0;border:0}
 .reading-actions details button{display:block;margin-top:6px}
 @media print{.reading-actions{display:none}}
+
+body:not(.offline){font-size:var(--article-size,16px);line-height:1.8;padding-top:18px;padding-bottom:55vh;overflow-wrap:anywhere}
+body:not(.offline) nav{display:block;position:fixed;inset:0 0 auto;padding:0;height:2px;border:none;margin:0;background:var(--edge)}
+body:not(.offline) nav>*:not(progress){display:none}
+body:not(.offline) nav progress{display:block;width:100%;height:2px;appearance:none}
+progress::-webkit-progress-bar{background:transparent}
+progress::-webkit-progress-value{background:var(--blue)}
+body:not(.offline) header{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.015em}
+body:not(.offline) h1{font-size:clamp(22px,5.4vw,32px);font-weight:650}
+body:not(.offline) .byline{font-size:12px;line-height:1.55}
+body:not(.offline) .conclusion>p:first-child{font-size:1.025em;line-height:1.78;font-weight:550}
+body:not(.offline) .ordinal{font-variant-numeric:tabular-nums}
+body:not(.offline) .route{margin:14px 0}
+body:not(.offline) .equation{padding-block:10px}
+body:not(.offline) .equation .ink{font-size:1.05em}
+body:not(.offline) .exhibit img{background:white}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+body:not(.offline) h3{font-size:1.29em;font-weight:600;line-height:1.5}
+body:not(.offline) section{scroll-margin-top:16px}
+body:not(.offline) .lead{font-size:1.05em;margin:14px 0 20px;line-height:1.76}
+body:not(.offline) .reading-actions{justify-content:space-between;align-items:start;margin:10px 0 22px}
+.equation{overflow-x:auto;max-width:100%;box-sizing:border-box}
+.equation .ink{display:block;white-space:pre;overflow-wrap:normal}
+button.source:hover{background:color-mix(in srgb,var(--blue) 12%,transparent)}
+#askSelection{position:fixed;z-index:10;background:Canvas;color:CanvasText;border:1px solid var(--edge);box-shadow:0 3px 16px #0002}
+dialog{box-sizing:border-box;padding:0;overscroll-behavior:contain}
+dialog .controls{position:sticky;left:0;top:0;display:flex;align-items:center;gap:6px;padding:8px;background:Canvas;z-index:2;box-sizing:border-box;width:100%;white-space:nowrap}
+dialog .controls button{position:static;padding:5px 8px}
+dialog .controls button:first-child{margin-right:auto}
+dialog img{box-sizing:border-box;user-select:none;cursor:grab}
+dialog img:active{cursor:grabbing}
+@media print{#askSelection{display:none}}
 </style></head><body>
 <nav>
   <b class="brand">柚读 · YuReader</b>
@@ -173,7 +205,7 @@ body.offline #rail{display:block;position:fixed;top:98px;left:max(22px,calc(50vw
   <button id="fontScale" aria-label="放大文字">Aa</button>
 </nav>
 <div id="rail"></div><main></main>
-<dialog><button>关闭 ×</button><div><img alt="查看原图"><mark hidden></mark></div></dialog>
+<dialog><div class="controls"><button>关闭</button><button id="original" hidden>查看原文</button><button id="smaller" aria-label="缩小">−</button><button id="resetImage">适配</button><button id="larger" aria-label="放大">＋</button></div><div><img alt="查看原图"><mark hidden></mark></div></dialog>
 <script>
 const main=document.querySelector('main')
 let current, active
@@ -182,7 +214,7 @@ function standalone(id,previews={}){
   if(!main.querySelector('article')) return ''
   const clone=document.documentElement.cloneNode(true)
   clone.querySelectorAll('script:not([data-reader])').forEach(el=>el.remove())
-  clone.querySelectorAll('.reading-actions').forEach(el=>el.remove())
+  clone.querySelectorAll('.reading-actions,#askSelection').forEach(el=>el.remove())
   clone.querySelectorAll('.source').forEach(el=>{
     const page=el.dataset.page ?? el.closest('article').dataset.page
     if(el.dataset.lang==="3" || !previews[page]) {
@@ -196,7 +228,7 @@ function standalone(id,previews={}){
     img.src='data:image/jpeg;base64,'+data
     clone.querySelector('body').append(img)
   }
-  clone.querySelector('dialog')?.removeAttribute?.('open')
+  clone.querySelector('#original').hidden=true;clone.querySelector('dialog')?.removeAttribute?.('open')
   clone.querySelector('dialog img')?.removeAttribute?.('src')
   clone.querySelectorAll('details.reasoning').forEach(el=>el.removeAttribute('open'))
   clone.querySelectorAll('.active').forEach(el=>el.classList.remove('active'))
@@ -225,22 +257,67 @@ function jump(page,part=-1){
   target.scrollIntoView()
   mark(article || target.querySelector('article'))
 }
+let resizeAnchor=null
+const folds=()=>Array.from(main.querySelectorAll('details:not(.reading-actions details)'))
+const blockSelector='article > p,article > .exhibit,article > details,article > aside,article > .grid,article > .plot,article > .equation,article > .trial,article > .steps'
+function positionOf(node){
+  const blocks=node.querySelectorAll(blockSelector)
+  let block=-1
+  blocks.forEach((el,i)=>{if(el.getBoundingClientRect().top<=42)block=i})
+  const rect=(blocks[block]||node).getBoundingClientRect()
+  return {block,offset:(40-rect.top)/Math.max(1,rect.height)}
+}
+function restorePosition(node,point){
+  const el=node.querySelectorAll(blockSelector)[point.block]||node
+  const rect=el.getBoundingClientRect()
+  window.scrollBy(0,rect.top+point.offset*rect.height-40)
+}
+function setArticleSize(size){
+  document.body.style.setProperty('--article-size',size+'px')
+  if(resizeAnchor)restorePosition(resizeAnchor.node,resizeAnchor.point)
+}
+window.addEventListener('resize',()=>{
+  if(resizeAnchor && !popup.open)restorePosition(resizeAnchor.node,resizeAnchor.point)
+})
+const ask=document.createElement('button')
+ask.id='askSelection';ask.textContent='问 SideChat';ask.hidden=true
+document.body.append(ask)
+document.addEventListener('selectionchange',()=>{
+  const sel=getSelection()
+  ask.hidden=true
+  if(!sel || !sel.rangeCount||sel.isCollapsed||!sel.toString().trim())return
+  const section=sel.anchorNode?.parentElement?.closest('main section')
+  if(!section || !section.contains(sel.focusNode))return
+  const r=sel.getRangeAt(0).getBoundingClientRect()
+  ask.style.top=Math.max(4,r.top-36)+'px'
+  ask.style.left=Math.max(4,Math.min(innerWidth-108,r.left))+'px'
+  ask.hidden=false
+  ask.onmousedown=e=>e.preventDefault()
+  ask.onclick=()=>{window.askExcerpt?.(+section.id.slice(1),sel.toString().trim().slice(0,800));ask.hidden=true}
+})
+main.addEventListener('toggle',()=>window.onscroll?.(),true)
 function readingActions(config){
   const bridge=window.webkit?.messageHandlers?.reading
   window.readingPosition=null
   if(!bridge || !config)return
   main.querySelectorAll('.source[data-lang="3"]').forEach(button=>button.hidden=!config.translated)
   const send=(action,section,target=-1)=>bridge.postMessage({token:config.token,action,section,target})
+  window.sendReference=(node,lang,ref)=>bridge.postMessage({token:config.token,action:'source',section:+node.dataset.page,part:+node.dataset.part,lang,ref})
+  window.askExcerpt=(section,text)=>bridge.postMessage({token:config.token,action:'selection',section,text})
+  window.openFigure=(section,page)=>send('figure',section,page)
   let previous=''
   window.readingPosition=section=>{
     const node=document.getElementById('p'+section)
     if(!node || section>=config.routes.length)return
     const box=node.getBoundingClientRect()
     const fraction=window.scrollY===0 ? 0 : Math.round(1000*Math.min(1,Math.max(0,(96-box.top)/Math.max(1,box.height))))/1000
-    const key=section+'-'+fraction
+    const point=positionOf(node)
+    resizeAnchor={node,point}
+    const opened=folds().flatMap((f,i)=>f.open?[i]:[])
+    const key=[section,fraction,point.block,point.offset.toFixed(4),...opened].join('-')
     if(key!==previous){
       previous=key
-      bridge.postMessage({token:config.token,action:'visible',section,fraction})
+      bridge.postMessage({token:config.token,action:'visible',section,fraction,folds:opened,...point})
     }
   }
   if(config.offerDeep && config.routes.length){
@@ -249,7 +326,7 @@ function readingActions(config){
     const more=document.createElement('button')
     more.id='generateDeep'
     more.type='button'
-    more.textContent='生成精读 →'
+    more.textContent='生成精读…'
     more.onclick=()=>send('generateDeep',config.routes.length-1)
     footer.append(more)
     main.append(footer)
@@ -276,7 +353,7 @@ function readingActions(config){
       row.append(menu)
     }
     row.append(button('问 SideChat',()=>send('ask',index)))
-    heading.after(row)
+    heading.closest('section').append(row)
   })
 }
 function updateReadingActions(config){
@@ -285,14 +362,18 @@ function updateReadingActions(config){
   main.querySelectorAll('.reading-actions').forEach(row=>row.remove())
   readingActions(config)
   if(section)window.scrollBy(0,section.getBoundingClientRect().top-top)
-  window.onscroll?.()
 }
 function updateDeepAction(busy){
   const button=document.getElementById('generateDeep')
   if(button)button.hidden=!!busy
 }
 function render(html,id,page,config=null){
+  resizeAnchor=null
+  if(popup.open)popup.close()
+  ask.hidden=true
   main.innerHTML=html
+  const header=main.querySelector("header")
+  if(header)header.title=header.textContent
   current=id
   mark(null)
   window.scrollTo(0,0)
@@ -301,20 +382,30 @@ function render(html,id,page,config=null){
   window.readingPosition=null
   window.decorate?.()
   window.readingPosition=position
+  if(config)restoreBookmark(config)
+  else jump(page)
+}
+function restoreBookmark(config){
+  const page=config.section
   const section=document.getElementById('p'+page)
-  if(section && config?.fraction>0){
+  if(config?.folds)folds().forEach((el,i)=>el.open=config.folds.includes(i))
+  if(section && Number.isFinite(config?.offset)){
+    restorePosition(section,config)
+  }else if(section && config?.fraction>0){
     const box=section.getBoundingClientRect()
     window.scrollTo(0,window.scrollY+box.top+box.height*config.fraction-96)
-  }else jump(page)
+  }else if(page===0)window.scrollTo(0,0)
+  else jump(page)
   if(config)window.onscroll?.()
 }
 main.addEventListener('click', e=>{
   const button=e.target.closest('button.source')
   if(!button) return
   const node=e.target.closest('article')
+  if(!node)return
   if(button.dataset.ref===undefined) return report(node,true)
   mark(node)
-  window.webkit.messageHandlers.position.postMessage([+node.dataset.page,+node.dataset.part,+button.dataset.lang,+button.dataset.ref])
+  window.sendReference?.(node,+button.dataset.lang,+button.dataset.ref)
 })
 
 </script>
@@ -523,7 +614,12 @@ function decorate(){
   window.onscroll=()=>{
     document.querySelector('progress').value=scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)
     menu.selectedIndex=Math.max(0,headings.filter(h=>h.getBoundingClientRect().top<125).length-1)
-    window.readingPosition?.(Math.max(0,menu.selectedIndex-1))
+    if(window.readingPosition){
+      const sections=Array.from(main.querySelectorAll('section'))
+      const index=sections.findLastIndex(el=>el.getBoundingClientRect().top<=42)
+      window.readingPosition(Math.max(0,index))
+      ask.hidden=true
+    }
     entries.forEach((b,i)=>b.classList.toggle("current",i===menu.selectedIndex))
   }
   window.onscroll()
@@ -565,7 +661,17 @@ document.addEventListener('click',e=>{
   const img=button?document.getElementById('preview'+(button.dataset.page ?? button.closest('article').dataset.page)):e.target.closest('figure img')
   if(!img)return
   const dest=popup.querySelector('img')
-  dest.src=img.src;dest.className='';popup.showModal();popup.scrollTop=0
+  dest.src=img.src;dest.className='';dest.style.width=''
+  popup.showModal();popup.scrollTop=0;popup.scrollLeft=0
+  const source=popup.querySelector('#original')
+  const figure=img.closest('figure[data-original]')
+  source.hidden=!figure || !window.openFigure
+  source.onclick=()=>{
+    popup.close()
+    const link=figure.closest('.exhibit')?.querySelector('button.source[data-lang="2"]')
+    if(link)link.click()
+    else window.openFigure(+figure.closest('section').id.slice(1),+figure.dataset.original)
+  }
   const mark=popup.querySelector('mark')
   mark.hidden=!button?.dataset.box
   if(!mark.hidden){
@@ -575,7 +681,24 @@ document.addEventListener('click',e=>{
   }
 })
 popup.querySelector('button').onclick=()=>popup.close()
-popup.querySelector('img').onclick=e=>e.target.classList.toggle('big')
+const photo=popup.querySelector('img')
+let drag=null
+function scalePhoto(factor){
+  const w=photo.width
+  photo.classList.toggle('big',!!factor)
+  photo.style.width=factor?Math.min(6000,Math.max(120,w*factor))+'px':''
+}
+popup.querySelector('#smaller').onclick=()=>scalePhoto(.8)
+popup.querySelector('#larger').onclick=()=>scalePhoto(1.25)
+popup.querySelector('#resetImage').onclick=()=>scalePhoto(0)
+photo.ondblclick=()=>scalePhoto(photo.classList.contains('big')?0:2)
+photo.ondragstart=()=>false
+photo.onpointerdown=e=>{
+  photo.setPointerCapture(e.pointerId)
+  drag={x:popup.scrollLeft+e.clientX,y:popup.scrollTop+e.clientY}
+}
+photo.onpointermove=e=>{if(drag)popup.scrollTo(drag.x-e.clientX,drag.y-e.clientY)}
+photo.onlostpointercapture=()=>drag=null
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',decorate)
 else decorate()
 </script></body></html>

@@ -20,7 +20,7 @@ sed '1i\
 import WebKit
 /class AppLifecycle:/r Tests/FindProbe.swift.inc
 s/lifecycle.queue = reader.queue/lifecycle.queue = reader.queue; lifecycle.testReader=reader/' Sources/App/App.swift > "$d/App.swift"
-sed 's@static let root = .*@static let root = URL(fileURLWithPath:ProcessInfo.processInfo.environment["TEST_LIBRARY"]!)@' Sources/Library/Storage.swift > "$d/Storage.swift"
+sed -e 's@static let cache = .*@static let cache = root.appendingPathComponent("Cache")@' -e 's@static let logs = .*@static let logs = root.appendingPathComponent("Logs")@' -e 's@static let root = .*@static let root = URL(fileURLWithPath:ProcessInfo.processInfo.environment["TEST_LIBRARY"]!)@' Sources/Library/Storage.swift > "$d/Storage.swift"
 grep -q TEST_LIBRARY "$d/Storage.swift"
 grep -q FINDUI "$d/App.swift"
 sources=()
