@@ -9,7 +9,7 @@ mkdir -p "$PROBE_OUTPUT"
 app="$d/YuReader.app/Contents"
 mkdir -p "$app/MacOS" "$app/Resources"
 cp Resources/reader.html "$app/Resources/"
-icon=build/1.2.0/YuReader.app/Contents/Resources/Reader.icns
+icon=build/$(plutil -extract CFBundleShortVersionString raw Info.plist)/YuReader.app/Contents/Resources/Reader.icns
 if [[ -f "$icon" ]]; then cp "$icon" "$app/Resources/"; fi
 cp Info.plist "$app/"
 plutil -replace CFBundleIdentifier -string "com.xueqiusoft.UpdateTest.$$" "$app/Info.plist"

@@ -158,19 +158,18 @@ struct TopicEditor: View {
             if let issue, !draft.topic.name.isEmpty && !draft.topic.term.isEmpty {
                 Text(issue).font(.caption).foregroundStyle(.red).padding(.leading,72)
             }
-            HStack(spacing:10) {
-                Spacer()
-                Button { shelf.editor = nil } label: { Text("取消").frame(minWidth:54) }
+            HStack(spacing:8) {
+                Button { shelf.editor = nil } label: { Text("取消").frame(maxWidth:.infinity) }
                     .keyboardShortcut(.cancelAction)
                 Button {
                     if shelf.save(draft.topic) {
                         expanded = true
                         reader.showDiscovery(following:true)
                     }
-                } label: { Text(existing ? "保存":"关注").frame(minWidth:54) }
+                } label: { Text(existing ? "保存":"关注").frame(maxWidth:.infinity) }
                     .keyboardShortcut(.defaultAction).disabled(issue != nil || shelf.busy)
-            }.controlSize(.regular)
-        }.padding(22).frame(width:420)
+            }.controlSize(.large).buttonStyle(.bordered).buttonBorderShape(.capsule)
+        }.padding([.horizontal,.top],22).padding(.bottom,16).frame(width:420)
     }
 }
 

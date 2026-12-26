@@ -1,6 +1,6 @@
 # 柚读 YuReader
 
-**1.2.0 · Build 119**　 Apple Silicon · macOS 14+ · AGPL-3.0-only
+**1.2.1 · Build 120**　 Apple Silicon · macOS 14+ · AGPL-3.0-only
 
 柚读是一款开源的 macOS 论文阅读器。你可以检索 arXiv，对照中英文 PDF 阅读，从解读和问答中的引用回到原文。写作时，跨论文查找高亮和备注，导出 Markdown 摘录与 BibTeX 题录。
 
@@ -84,7 +84,7 @@
 git clone https://github.com/creaman/YuReader.git
 cd YuReader
 ./build.sh --app
-open build/1.2.0/YuReader.app
+open build/1.2.1/YuReader.app
 ```
 
 本地构建使用临时签名。首次构建会下载并校验私有运行时归档。无需安装系统 Python 或 Docker。操作真实论文库前请先从设置备份，备份不含 API 密钥。

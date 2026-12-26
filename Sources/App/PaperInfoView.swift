@@ -104,7 +104,8 @@ struct PaperInfoView: View {
                     do {try reader.saveInfo(form.draft); dismiss()}
                     catch {form.message=error.localizedDescription}
                 }.keyboardShortcut(.defaultAction).disabled(form.busy)
-            }.padding(.horizontal,22).padding(.vertical,18)
+            }.controlSize(.large).buttonBorderShape(.capsule)
+            .padding(.horizontal,22).padding(.vertical,16)
         }.frame(width:550,height:558)
         .background(Color(nsColor:.windowBackgroundColor))
         .onDisappear {form.reset?.cancel()}

@@ -5,11 +5,13 @@ struct DialogHeading: View {
     let detail: String
 
     var body: some View {
-        HStack(spacing:16) {
+        HStack(alignment:.center,spacing:16) {
             Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:56,height:56)
             VStack(alignment:.leading,spacing:4) {
-                Text(title).font(.headline)
-                Text(detail).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                Text(title).font(.headline).fixedSize(horizontal:false,vertical:true)
+                if !detail.isEmpty {
+                    Text(detail).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                }
             }
             Spacer(minLength:0)
         }
@@ -17,6 +19,19 @@ struct DialogHeading: View {
 }
 
 @MainActor enum AppDialog {
+    static func addActions(_ buttons:[NSButton], to view:NSView) {
+        let inset:CGFloat = 22
+        let gap:CGFloat = 8
+        let slot = (view.bounds.width - 2*inset + gap) / CGFloat(buttons.count) - gap
+        for (i,button) in buttons.enumerated() {
+            button.bezelStyle = .rounded
+            button.controlSize = .large
+            button.frame = NSRect(x:inset+CGFloat(i)*(slot+gap),y:16,width:slot,height:32)
+            if button.hasDestructiveAction { button.contentTintColor = .systemRed }
+            view.addSubview(button)
+        }
+    }
+
     // Explicit response codes keep button semantics independent of visual order.
     @MainActor final class Message: NSObject {
         private let title: String
@@ -43,35 +58,44 @@ struct DialogHeading: View {
         }
 
         private func content() -> NSView {
-            let width:CGFloat = buttons.count > 2 ? 400:360
+            let width:CGFloat = 420
             let inner = width - 44
             let view = NSView()
             let stack = NSStackView()
             stack.orientation = .vertical
-            stack.alignment = .centerX
-            stack.spacing = 12
+            stack.alignment = .leading
+            stack.spacing = 14
             let icon = NSImageView(image:NSApp.applicationIconImage)
             icon.imageScaling = .scaleProportionallyUpOrDown
-            icon.widthAnchor.constraint(equalToConstant:56).isActive = true
-            icon.heightAnchor.constraint(equalToConstant:56).isActive = true
-            stack.addArrangedSubview(icon)
+            let iconSize:CGFloat = 56
+            icon.widthAnchor.constraint(equalToConstant:iconSize).isActive = true
+            icon.heightAnchor.constraint(equalToConstant:iconSize).isActive = true
 
-            func label(_ text:String, heading:Bool = false) {
-                guard !text.isEmpty else {return}
+            func label(_ text:String, width:CGFloat, heading:Bool = false, secondary:Bool = false) -> NSTextField {
                 let field = NSTextField(wrappingLabelWithString:text)
-                field.alignment = .center
+                field.alignment = .left
                 field.font = heading ? .preferredFont(forTextStyle:.headline) : .systemFont(ofSize:13)
-                field.textColor = heading ? .labelColor : .secondaryLabelColor
+                field.textColor = secondary ? .secondaryLabelColor : .labelColor
                 field.lineBreakMode = .byWordWrapping
-                field.preferredMaxLayoutWidth = inner
-                field.widthAnchor.constraint(equalToConstant:inner).isActive = true
+                field.preferredMaxLayoutWidth = width
+                field.widthAnchor.constraint(equalToConstant:width).isActive = true
                 field.isSelectable = !heading
-                stack.addArrangedSubview(field)
-                if heading && !subtitle.isEmpty { stack.setCustomSpacing(5,after:field) }
+                return field
             }
-            label(title,heading:true)
-            label(subtitle)
-            label(detail)
+            let textWidth = inner - iconSize - 16
+            let labels = NSStackView()
+            labels.orientation = .vertical
+            labels.alignment = .leading
+            labels.spacing = 4
+            labels.addArrangedSubview(label(title,width:textWidth,heading:true))
+            if !subtitle.isEmpty {
+                labels.addArrangedSubview(label(subtitle,width:textWidth,secondary:true))
+            }
+            let header = NSStackView(views:[icon,labels])
+            header.alignment = .centerY
+            header.spacing = 16
+            stack.addArrangedSubview(header)
+            if !detail.isEmpty { stack.addArrangedSubview(label(detail,width:inner)) }
             if let accessoryView {
                 if accessoryView is NSProgressIndicator {
                     accessoryView.widthAnchor.constraint(equalToConstant:inner).isActive = true
@@ -81,9 +105,9 @@ struct DialogHeading: View {
             let height = ceil(stack.fittingSize.height)
             let maxHeight = max(180,min(420,(NSApp.keyWindow?.screen?.visibleFrame.height ?? 700)-160))
             let bodyHeight = min(height,maxHeight)
-            stack.frame = NSRect(x:22,y:68,width:inner,height:height)
+            stack.frame = NSRect(x:22,y:64,width:inner,height:height)
             if height > bodyHeight {
-                let scroll = NSScrollView(frame:NSRect(x:12,y:68,width:width-24,height:bodyHeight))
+                let scroll = NSScrollView(frame:NSRect(x:22,y:64,width:inner,height:bodyHeight))
                 scroll.drawsBackground = false
                 scroll.hasVerticalScroller = true
                 scroll.autohidesScrollers = true
@@ -96,20 +120,14 @@ struct DialogHeading: View {
             } else {
                 view.addSubview(stack)
             }
-            view.setFrameSize(NSSize(width:width,height:bodyHeight+88))
+            view.setFrameSize(NSSize(width:width,height:bodyHeight+86))
             let primary = buttons.firstIndex { $0.keyEquivalent != "\u{1b}" && !$0.hasDestructiveAction }
             var ordered = buttons
             if let primary { ordered.append(ordered.remove(at:primary)) }
             if ordered.count == 3, let cancel = ordered.firstIndex(where: { $0.keyEquivalent == "\u{1b}" }) {
                 ordered.insert(ordered.remove(at:cancel),at:1)
             }
-            let gap:CGFloat = 10
-            let slot = (inner - gap * CGFloat(ordered.count-1)) / CGFloat(max(1,ordered.count))
-            for (i,button) in ordered.enumerated() {
-                button.frame = NSRect(x:22+CGFloat(i)*(slot+gap),y:18,width:slot,height:32)
-                if button.hasDestructiveAction { button.contentTintColor = .systemRed }
-                view.addSubview(button)
-            }
+            AppDialog.addActions(ordered,to:view)
             return view
         }
 
@@ -232,9 +250,8 @@ struct DialogHeading: View {
             label.autoresizingMask = .minYMargin
             addSubview(label)
             field.autoresizingMask = .minYMargin
-            for view in [save,cancel] as [NSView] { addSubview(view) }
-            for (i,button) in [save,cancel].enumerated() {
-                button.frame = NSRect(x:320-i*88,y:18,width:78,height:32)
+            AppDialog.addActions([cancel,save],to:self)
+            for button in [cancel,save] {
                 button.target = self
                 button.action = #selector(finish(_:))
             }

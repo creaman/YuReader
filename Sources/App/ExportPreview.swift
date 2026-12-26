@@ -117,11 +117,10 @@ private extension NSApplication.ModalResponse {
         AppDialog.addHeading(title,detail,to:self)
         addSubview(textBox)
         let cancel = NSButton(title:"取消",target:nil,action:nil)
-        for (i,button) in [save,cancel,copyButton].enumerated() {
-            button.frame = NSRect(x:[410,322,22][i],y:18,width:i == 0 ? 102:78,height:32)
+        AppDialog.addActions([copyButton,cancel,save],to:self)
+        for button in [copyButton,cancel,save] {
             button.target = self
             button.action = #selector(finish(_:))
-            addSubview(button)
         }
         save.keyEquivalent = "\r"
         cancel.keyEquivalent = "\u{1b}"

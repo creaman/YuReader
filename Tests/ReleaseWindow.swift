@@ -162,11 +162,30 @@ import PDFKit
             let title = AppDialog.input("重命名会话",placeholder:"会话标题",initial:"原会话")
             precondition(title == "研究方法")
             print("PASS conversation rename dialog and dynamic group validation spacing")
+            inspect("删除") { button, _ in
+                let root = NSApp.modalWindow!.contentView!
+                let stack = root.subviews.compactMap { $0 as? NSStackView }.first!
+                let header = stack.arrangedSubviews[0] as! NSStackView
+                let column = header.arrangedSubviews[1] as! NSStackView
+                precondition(header.arrangedSubviews.first is NSImageView && column.arrangedSubviews.count == 1)
+                let title = column.arrangedSubviews[0] as! NSTextField
+                let detail = stack.arrangedSubviews[1] as! NSTextField
+                precondition(title.alignment == .left && detail.alignment == .left)
+                precondition(title.stringValue == "删除这条批注吗？" && detail.stringValue.contains("⌘Z"))
+                let cancel = root.subviews.compactMap { $0 as? NSButton }.first { $0.title == "取消" }!
+                precondition(button.hasDestructiveAction && button.keyEquivalent.isEmpty)
+                precondition(cancel.frame.width == button.frame.width && cancel.frame.maxX < button.frame.minX)
+                press("\u{1b}",code:53)
+            }
+            precondition(!AppDialog.confirmAnnotationRemoval())
             let longTitle = "《" + String(repeating:"Language Models and Evaluation ",count:6) + "》"
             inspect("重新速读") { button, _ in
                 let modal = NSApp.modalWindow!
-                let labels = modal.contentView!.subviews.compactMap { $0 as? NSStackView }
-                    .flatMap { $0.arrangedSubviews.compactMap { $0 as? NSTextField } }
+                let stack = modal.contentView!.subviews.compactMap { $0 as? NSStackView }.first!
+                let header = stack.arrangedSubviews[0] as! NSStackView
+                let column = header.arrangedSubviews[1] as! NSStackView
+                let labels = (column.arrangedSubviews + stack.arrangedSubviews).compactMap { $0 as? NSTextField }
+                precondition(header.arrangedSubviews.first is NSImageView && labels.allSatisfy { $0.alignment == .left })
                 precondition(labels.map(\.stringValue) == ["确定要重新速读吗？",longTitle,"可能产生费用。"])
                 precondition(labels[1].bounds.height > labels[0].bounds.height)
                 precondition(button.keyEquivalent.isEmpty && !button.hasDestructiveAction)
