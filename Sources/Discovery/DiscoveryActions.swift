@@ -10,13 +10,13 @@ struct DiscoveryActions: View {
         reader.select(existing.id)
     }
 
-    private func begin(_ match: DiscoveryMatch?) {
+    private func begin(_ match: DiscoveryMatch?, later: Bool = false) {
         if let match, !match.exact {
             guard AppDialog.confirm("另存为独立论文？",
-                "\(match.reason) · \(match.paper.title)\n将下载 \(paper.id)，保留已有 PDF、批注、译文和解读。",
-                action: "另存版本", destructive: false) else { return }
+                "\(match.reason) · 将下载 \(paper.id)，保留已有 PDF、批注、译文和解读。",
+                subtitle:"《\(match.paper.title)》", action: "另存版本", destructive: false) else { return }
         }
-        transfer.start(paper, group: group, reader: reader, confirmed: match?.paper.id)
+        transfer.start(paper, group: group, reader: reader, confirmed: match?.paper.id, saveForLater: later)
     }
 
     var body: some View {
@@ -46,13 +46,17 @@ struct DiscoveryActions: View {
                     } label: { Image(systemName: "folder.badge.plus") }
                     .fixedSize().help("加入分组")
                     Spacer()
+                    ReadingListButton(id: existing.paper.id)
                     Button("打开阅读") { open(existing.paper) }.buttonStyle(.borderedProminent)
                 } else {
                     Picker("保存到", selection: $group) {
                         Text("全部论文").tag("all")
                         ForEach(reader.organizer.groups) { Text($0.name).tag($0.id) }
-                    }.frame(maxWidth: 210)
+                    }.frame(maxWidth: 180)
                     Spacer()
+                    Button { begin(match, later: true) } label: { Image(systemName:"bookmark") }
+                        .buttonStyle(.plain).help("下载到所选位置并加入稍后阅读").accessibilityLabel("加入稍后阅读")
+                        .disabled(transfer.active != nil)
                     Button { begin(match) } label: {
                         Label(match != nil ? "另存版本…" : failed ? "重新下载" : "加入论文库",
                               systemImage: "arrow.down.circle")

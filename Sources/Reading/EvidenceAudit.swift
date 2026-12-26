@@ -59,9 +59,15 @@ enum EvidenceAudit {
             .replacingOccurrences(of:#"\.?0+$"#,with:"",options:.regularExpression)
     }
 
+    // Rows representing different tasks or metrics have no shared baseline.
+    static func comparableRows(_ header:[String]) -> Bool {
+        guard let axis = header.first else {return false}
+        return axis.range(of:#"(?i)data\s*set|benchmark|\b(tasks?|metrics?|corpus|corpora|domains?|languages?|splits?)\b|数据集|任务|基准|指标|语料|领域|语言"#,options:.regularExpression) == nil
+    }
+
     // Only compare two values within the same column and table, preserving the row conditions.
     static func differences(_ rows:[[String]],ids:[Int],columns:[Int])->[String] {
-        guard let h=rows.first,let first=ids.first,first>0,rows.indices.contains(first),
+        guard let h=rows.first,comparableRows(h),let first=ids.first,first>0,rows.indices.contains(first),
               rows[first].count==h.count else { return [] }
         var lines=[String]()
         for j in columns where j>0 && h.indices.contains(j) {

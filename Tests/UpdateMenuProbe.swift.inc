@@ -38,7 +38,9 @@
                 let timer = Timer(timeInterval:0.3,repeats:false) { _ in
                     MainActor.assumeIsolated {
                     guard NSApp.modalWindow != nil else {print("FAIL missing save prompt"); exit(6)}
-                    NSApp.stopModal(withCode:choice)
+                    let title = choice == .alertFirstButtonReturn ? "保存" : choice == .alertSecondButtonReturn ? "取消" : "不保存"
+                    guard let button = NSApp.modalWindow?.contentView?.subviews.compactMap({$0 as? NSButton}).first(where:{$0.title == title}) else { fatalError("Missing " + title) }
+                    button.performClick(nil)
                     NSApp.postEvent(NSEvent.otherEvent(with:.applicationDefined,location:.zero,modifierFlags:[],timestamp:0,windowNumber:0,context:nil,subtype:0,data1:0,data2:0)!,atStart:true)
                     }
                 }

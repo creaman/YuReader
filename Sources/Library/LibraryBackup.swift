@@ -46,6 +46,7 @@ enum LibraryBackup {
         if fm.fileExists(atPath:groups.path) {
             let library = try decode(Organizer.self,groups)
             guard Set(library.groups.map(\.id)).count == library.groups.count,
+                  Set(library.later ?? []).isSubset(of:ids), Set(library.later ?? []).count == (library.later ?? []).count,
                   library.stars.isSubset(of:ids), library.groups.allSatisfy({$0.members.isSubset(of:ids)}) else {throw invalid}
             names.append("collections.json")
         }

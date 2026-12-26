@@ -2,13 +2,14 @@ import SwiftUI
 
 struct ReaderNotice {
     enum Action {
-        case paper(String), article(String,Bool), translation(String), tasks, back
+        case paper(String), article(String,Bool), translation(String), tasks, back, reveal(URL)
         var label:String {
             switch self {
             case .paper: return "打开"
             case .article,.translation: return "查看"
             case .tasks: return "任务"
             case .back: return "返回"
+            case .reveal: return "在访达中显示"
             }
         }
     }
@@ -31,7 +32,7 @@ struct ReadingFeedback:View {
                     Text(notice.message).lineLimit(1).truncationMode(.middle)
                         .help(notice.details.isEmpty ? notice.message:notice.details)
                     if let action=notice.action {
-                        Button(action.label) {reader.activateNotice(action)}
+                        Button(action.label) {reader.activateNotice(action)}.fixedSize()
                             .foregroundStyle(Color.accentColor)
                     }
                     if !notice.details.isEmpty {

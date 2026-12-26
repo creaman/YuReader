@@ -143,7 +143,47 @@ actor VisionProbe {
             let ok:[String:Bool]=try await retryStudy.request("test",limit:5400) { $0["ok"] == true }
             precondition(ok["ok"] == true && truncated.limits.suffix(2)==[5400,28672])
             print("PASS bounded structured response retries after truncation")
+            var scoped=StudyArticle(sections:[.init(title:"范围",paras:["检索彼此独立。"],pages:[1])])
+            let proof=[ParsedPage(text:"The steps are typically independent.")]
+            func revise(_ after:String,_ page:Int){
+                let e=Study.ScopeEdit(id:"0-0",before:"彼此独立",after:after,quote:"steps are typically independent",page:page)
+                Study.applyScope(.init(edits:[e]),candidates:["0-0":"检索彼此独立。"],pages:proof,article:&scoped)
+            }
+            revise("通常彼此独立",2)
+            revise("提高了10%",1)
+            precondition(scoped.sections[0].paras==["检索彼此独立。"])
+            revise("通常彼此独立",1)
+            precondition(scoped.sections[0].paras==["检索通常彼此独立。"])
+            scoped.lead="在所有条件下成立"
+            let fix=Study.ScopeEdit(id:"lead",before:"所有条件下",after:"通常条件下",quote:"steps are typically independent",page:1)
+            Study.applyScope(.init(edits:[fix]),candidates:["lead":scoped.lead!],pages:proof,article:&scoped)
+            precondition(scoped.lead=="在通常条件下成立" && scoped.sections[0].paras==["检索通常彼此独立。"])
+            let leadClient=Client()
+            leadClient.responses=[.success(#"{"edits":[]}"#)]
+            let leadStudy=Study(pages:proof,index:loaded,client:leadClient,embedder:nil,vision:nil,folder:root,image:{_ in Data()},report:{_ in},strict:false)
+            let leadResult=try await leadStudy.reviewScope(scoped,quick:false,plan:Outline(title:"范围",overview:"范围",topics:[]),includeBody:false)
+            precondition(leadResult.lead==scoped.lead && leadClient.calls.first?.contains("P1 The steps")==true)
+            print("PASS scope correction rejects wrong pages and changed measurements")
             let cache=ReadingCache(root:root,document:"doc",vision:"vision",reader:"reader")
+            func teaching(_ page:Int, _ detail:String)->TeachingPlan {
+                TeachingPlan(question:"检索有何变化？",chain:[
+                    .init(detail:"检索得到改善",page:1,quote:"policy improves retrieval"),
+                    .init(detail:detail,page:page,quote:"学习率对照组 except for the learning rate")
+                ],visual:"对照",boundary:"仅适用于该数据集")
+            }
+            precondition(teaching(2,"只调整学习率").grounded(in:pages))
+            precondition(!teaching(1,"只调整学习率").grounded(in:pages))
+            precondition(!teaching(0,"只调整学习率").grounded(in:pages))
+            precondition(!teaching(2,"提升了 77.5%").grounded(in:pages))
+            var sample=[Note(id:0,passages:[Passage(explanation:"正文",anchors:[Citation(page:0,quote:"已有",rect:nil,start:0,end:1)])],model:"test",topicCount:1,chapter:"测试",isQuick:true)]
+            let example=teaching(2,"只调整学习率")
+            example.attach(to:&sample){_,_ in nil}
+            precondition(sample[0].passages[0].lessonRefs == nil)
+            for _ in 0..<2 {example.attach(to:&sample){Citation(page:$0,quote:$1,rect:nil,start:0,end:1)}}
+            precondition(sample[0].passages[0].lessonRefs == [1,2])
+            let lessonHTML=ArticleHTML.render(sample,title:"测试",pages:3,translated:true){_,_ in nil}
+            precondition(lessonHTML.contains("沿原文核对案例") && lessonHTML.contains("data-ref=\u{27}2\u{27}") && lessonHTML.contains("policy improves retrieval"))
+            print("PASS teaching excerpt, page and number checks, stable citation indices")
             let lesson=Study.Story(scene:"移动书本",questions:["哪里","为何","如何","结果"],contrast:nil)
             let outline=Outline(title:"移动",overview:"位置变化",topics:(1...6).map { i in
                 Outline.Topic(question:"提问\(i)",pages:[1],takeaway:"要点\(i)",briefSection:min(i,5),followUp:"追问\(i)")
@@ -264,6 +304,9 @@ actor VisionProbe {
             precondition(policy.timeout==240 && policy.reserve==8192)
             precondition(ModelPolicy(provider:.bailian,model:"qwen4-max").tokenLimitKey=="max_completion_tokens")
             let rows=[["Name","A/AVG.","A/QA","B/AVG."],["base","66.4","1","5"],["next","65.62","3","8"]]
+            for axis in ["数据集","Data set","Task","Metrics"] {
+                precondition(EvidenceAudit.differences([[axis,"Score"],["X","70"],["Y","90"]],ids:[1,2],columns:[1]).isEmpty)
+            }
             precondition(EvidenceAudit.columns(["B/AVG","A/AVG."],header:rows[0])==[3,1])
             precondition(EvidenceAudit.columns(["AVG"],header:rows[0]).isEmpty)
             precondition(EvidenceAudit.columns(["X"],header:["id","X","X"]).isEmpty)

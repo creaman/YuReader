@@ -32,3 +32,23 @@ footer .wrap{justify-content:space-between;padding:35px 0;gap:18px}
 .privacy p:first-of-type{margin-top:0}
 .privacy{padding:clamp(90px,12vh,180px) 0;background:var(--surface)}
 @media(max-width:760px){.privacy .privacy-grid h2{margin-bottom:23px}}
+
+/* Reading notes and bibliography examples */
+.writing{display:grid;grid-template-columns:1fr 1.15fr;gap:7%;align-items:center;padding:clamp(60px,9vw,152px) 0;border-top:1px solid var(--rule)}
+.writing>div>span{font-size:.94rem;color:var(--accent);font-weight:600}
+.writing h2{margin:20px 0 26px}
+.writing p{font-size:clamp(1rem,1.18vw,1.22rem);line-height:1.85;color:var(--copy);margin-top:16px}
+.writing figure{min-width:0;margin:0}
+.writing fieldset{border:1px solid var(--rule);border-radius:22px;padding:clamp(16px,2vw,32px);background:linear-gradient(140deg,var(--surface),var(--pane));box-shadow:0 14px 48px var(--drop);min-inline-size:0;text-align:center}
+.writing input,.writing legend{position:absolute;clip-path:inset(50%);width:1px;height:1px}
+.writing label{display:inline-block;cursor:pointer;color:var(--muted);padding:8px 16px;font-size:.92rem;border-radius:10px}
+.writing input:focus-visible+label{outline:3px solid #cb811e;outline-offset:2px}
+.writing input:checked+label{color:var(--accent);background:var(--base);box-shadow:0 2px 8px var(--drop);font-weight:600}
+.writing pre{margin:20px 0 0;border-top:1px solid var(--rule);padding-top:20px;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;font:clamp(.85rem,1.05vw,1.05rem)/1.75 ui-monospace,Menlo,monospace;min-height:19em}
+.writing strong{color:var(--accent)}
+#as-md:checked~.bib,#as-bib:checked~.md{display:none}
+.writing figcaption{text-align:center;color:var(--muted);font-size:.86rem;line-height:1.6;margin-top:18px}
+.download .release-note{font-size:.9rem;color:var(--muted);padding:0 18px}
+@media(min-width:761px) and (max-width:1180px){.navbar nav{gap:clamp(12px,1.85vw,22px)}}
+@media(min-width:761px) and (max-width:920px){.navbar .source span{display:none}.navbar .source{padding:8px}}
+@media(max-width:850px){.writing{grid-template-columns:minmax(0,1fr);gap:32px}.writing h2{font-size:2.05rem}}

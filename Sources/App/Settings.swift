@@ -103,7 +103,7 @@ struct ModelSettings: View {
     private func confirmClose() -> Bool {
         guard dirty else { return true }
         let alert = AppDialog.make("保存模型配置的更改？", "未保存的服务、密钥和模型分配将被丢弃。")
-        alert.addButton(withTitle:"保存")
+        alert.addButton(withTitle:"保存").keyEquivalent = "\r"
         alert.addButton(withTitle:"取消").keyEquivalent = "\u{1b}"
         alert.addButton(withTitle:"不保存").hasDestructiveAction = true
         switch alert.runModal() {

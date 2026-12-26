@@ -108,7 +108,7 @@ private struct TopicRow: View {
         }.disabled(shelf.count(topic.id) == 0)
         Divider()
         Button("取消关注…",systemImage:"minus.circle",role:.destructive) {
-            if AppDialog.confirm("取消关注「"+topic.name+"」？","将移除本地订阅和该主题的列表，已入库论文不受影响。",action:"取消关注") {
+            if AppDialog.confirm("取消关注这个主题吗？","将移除订阅和主题列表，已入库的论文不受影响。",subtitle:"「"+topic.name+"」",action:"取消关注") {
                 shelf.remove(topic.id)
             }
         }.disabled(shelf.busy)
@@ -139,37 +139,74 @@ struct TopicEditor: View {
     var body: some View {
         let existing = shelf.archive.topics.contains { $0.id == draft.topic.id }
         let issue = shelf.validate(draft.topic)
-        HStack(alignment:.top,spacing:16) {
-          Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:56,height:56)
-          VStack(alignment:.leading,spacing:12) {
-            Text(existing ? "编辑关注":"添加关注").font(.headline)
-            Text("新建或更改检索条件后，将从 arXiv 获取最新论文。")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
-
-            Form {
-                TextField("名称",text:$draft.topic.name,prompt:Text("例如：语言模型"))
-                Picker("检索范围",selection:$draft.topic.field) {
-                    ForEach(SearchField.allCases,id:\.self) { Text($0.rawValue) }
+        VStack(alignment:.leading,spacing:14) {
+            DialogHeading(title:existing ? "编辑关注":"添加关注",detail:"检索条件变更后，将从 arXiv 获取最新论文。")
+            Grid(alignment:.leading,horizontalSpacing:12,verticalSpacing:10) {
+                GridRow {
+                    Text("名称").frame(width:60,alignment:.leading)
+                    TextField("名称",text:$draft.topic.name,prompt:Text("例如：语言模型"))
                 }
-                TextField("检索词",text:$draft.topic.term,prompt:Text(draft.topic.field == .category ? "cs.CL":"例如：language model"))
-            }.textFieldStyle(.roundedBorder)
+                GridRow {
+                    Text("检索范围")
+                    TopicScopePicker(selection:$draft.topic.field)
+                }
+                GridRow {
+                    Text("检索词")
+                    TextField("检索词",text:$draft.topic.term,prompt:Text(draft.topic.field == .category ? "cs.CL":"例如：language model"))
+                }
+            }.textFieldStyle(.roundedBorder).labelsHidden()
             if let issue, !draft.topic.name.isEmpty && !draft.topic.term.isEmpty {
-                Text(issue).font(.caption).foregroundStyle(.red)
+                Text(issue).font(.caption).foregroundStyle(.red).padding(.leading,72)
             }
-            HStack {
+            HStack(spacing:10) {
                 Spacer()
-                Button("取消") { shelf.editor = nil }.keyboardShortcut(.cancelAction)
-                Button(existing ? "保存":"关注") {
+                Button { shelf.editor = nil } label: { Text("取消").frame(minWidth:54) }
+                    .keyboardShortcut(.cancelAction)
+                Button {
                     if shelf.save(draft.topic) {
                         expanded = true
                         reader.showDiscovery(following:true)
                     }
-                }
+                } label: { Text(existing ? "保存":"关注").frame(minWidth:54) }
                     .keyboardShortcut(.defaultAction).disabled(issue != nil || shelf.busy)
-            }
-            .controlSize(.regular)
-          }
+            }.controlSize(.regular)
         }.padding(22).frame(width:420)
+    }
+}
+
+private struct TopicScopePicker: NSViewRepresentable {
+    @Binding var selection:SearchField
+
+    final class Coordinator: NSObject {
+        var binding:Binding<SearchField>
+        init(_ binding:Binding<SearchField>) { self.binding = binding }
+
+        @objc func changed(_ sender:NSSegmentedControl) {
+            guard SearchField.allCases.indices.contains(sender.selectedSegment) else { return }
+            binding.wrappedValue = SearchField.allCases[sender.selectedSegment]
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator($selection) }
+
+    func makeNSView(context:Context) -> NSSegmentedControl {
+        let control = NSSegmentedControl(labels:SearchField.allCases.map(\.rawValue),
+                                        trackingMode:.selectOne,target:context.coordinator,
+                                        action:#selector(Coordinator.changed(_:)))
+        control.segmentDistribution = .fillEqually
+        control.setAccessibilityLabel("检索范围")
+        control.setContentHuggingPriority(.defaultLow,for:.horizontal)
+        return control
+    }
+
+    func updateNSView(_ control:NSSegmentedControl,context:Context) {
+        context.coordinator.binding = $selection
+        control.selectedSegment = SearchField.allCases.firstIndex(of:selection) ?? 0
+    }
+
+    func sizeThatFits(_ proposal:ProposedViewSize,nsView:NSSegmentedControl,context:Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite else {return nil}
+        return CGSize(width:width,height:nsView.intrinsicContentSize.height)
     }
 }
 

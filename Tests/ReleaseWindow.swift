@@ -162,6 +162,23 @@ import PDFKit
             let title = AppDialog.input("重命名会话",placeholder:"会话标题",initial:"原会话")
             precondition(title == "研究方法")
             print("PASS conversation rename dialog and dynamic group validation spacing")
+            let longTitle = "《" + String(repeating:"Language Models and Evaluation ",count:6) + "》"
+            inspect("重新速读") { button, _ in
+                let modal = NSApp.modalWindow!
+                let labels = modal.contentView!.subviews.compactMap { $0 as? NSStackView }
+                    .flatMap { $0.arrangedSubviews.compactMap { $0 as? NSTextField } }
+                precondition(labels.map(\.stringValue) == ["确定要重新速读吗？",longTitle,"可能产生费用。"])
+                precondition(labels[1].bounds.height > labels[0].bounds.height)
+                precondition(button.keyEquivalent.isEmpty && !button.hasDestructiveAction)
+                press("\u{1b}",code:53)
+            }
+            precondition(!AppDialog.confirm("确定要重新速读吗？","可能产生费用。",subtitle:longTitle,action:"重新速读",destructive:false))
+            inspect("好") { button, _ in
+                precondition(NSApp.modalWindow!.contentView!.subviews.contains { $0 is NSScrollView })
+                button.performClick(nil)
+            }
+            AppDialog.notify(String(repeating:"无法打开文件。\n",count:90))
+            print("PASS multiline subject, escape and scrollable detail")
             let paper = try! Library.importPDF(URL(fileURLWithPath:CommandLine.arguments[1]))
             reader.papers = [paper]
             reader.select(paper.id)
@@ -200,7 +217,15 @@ import PDFKit
             precondition(window.makeFirstResponder(field))
             await pause(150)
             let editor = field.currentEditor() as! NSTextView
-            editor.insertText("no_match_9175",replacementRange:NSRange(location:0,length:0))
+            editor.setMarkedText("lunwen",selectedRange:NSRange(location:6,length:0),replacementRange:NSRange(location:0,length:0))
+            reader.showNotice("后台任务完成")
+            await pause(160)
+            precondition(editor.hasMarkedText() && reader.search.isEmpty && editor.string=="lunwen")
+            editor.insertText("论文",replacementRange:NSRange(location:0,length:editor.string.utf16.count))
+            await pause(150)
+            precondition(reader.search=="论文")
+            print("PASS library IME composition, background refresh and commit")
+            editor.insertText("no_match_9175",replacementRange:NSRange(location:0,length:editor.string.utf16.count))
             await pause(220)
             precondition(reader.search == "no_match_9175" && reader.libraryResults.isEmpty)
             reader.changeScope("stars")
@@ -233,10 +258,10 @@ import PDFKit
             let menu = popup.makeMenu(reader)
             let checkMenu: @MainActor @Sendable () -> Void = {
                     let items = menu.items.filter { !$0.isSeparatorItem }
-                    precondition(items.count == 4 && items.allSatisfy { $0.view == nil && $0.image?.isValid == true })
-                    precondition(items.map(\.isEnabled) == [true,false,false,false])
+                    precondition(items.count == 6 && items.allSatisfy { $0.view == nil && $0.image?.isValid == true })
+                    precondition(items.map(\.isEnabled) == [true,false,false,false,false,true])
                     menu.cancelTracking()
-                    print("PASS native download popup while tracking, four images and enabled states")
+                    print("PASS native download popup while tracking, six images and enabled states")
             }
             let timer = Timer(timeInterval:0.25,repeats:false) { _ in
                 MainActor.assumeIsolated { checkMenu() }

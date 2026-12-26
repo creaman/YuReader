@@ -5,6 +5,7 @@ struct AppRelease: Decodable {
         let name, state: String
         let size: Int
         let browser_download_url: String
+        let digest: String?
     }
     let tag_name: String
     let draft, prerelease: Bool
@@ -75,10 +76,12 @@ struct AppRelease: Decodable {
     @Published private(set) var newer = false
 
     func check() {
-        guard !isChecking else { return }
+        guard !busy else { return }
         isChecking = true
         status = "正在检查更新…"
         release = nil
+        phase = .idle
+        received = 0
         newer = false
         Task {
             defer { isChecking = false }
@@ -95,9 +98,70 @@ struct AppRelease: Decodable {
                 }
                 expanded = newer
                 release = latest
+                if let package {
+                    received=package.saved
+                    if received>0 {phase = .paused; status = received==package.size ? "已下载，等待校验。":"下载已暂停。"}
+                }
             } catch {
                 status = "检查失败，请稍后重试或查看历史版本。"
             }
         }
     }
+
+    enum Phase { case idle, downloading, stopping, paused, verifying, ready, failed }
+    @Published private(set) var phase:Phase = .idle
+    @Published private(set) var received=0
+    private var worker:Task<Void,Never>?
+    var busy:Bool {isChecking || phase == .downloading || phase == .stopping || phase == .verifying}
+    var package:UpdatePackage? {
+        guard newer,let release else {return nil}
+        return UpdatePackage(release,directory:Library.updates)
+    }
+
+    func clearProgress() {
+        guard !busy,let release,newer else {return}
+        received=0
+        phase = .idle
+        status="发现新版本 \(release.displayVersion)"
+    }
+
+    func pause() {
+        guard phase == .downloading else {return}
+        phase = .stopping
+        status="正在暂停…"
+        worker?.cancel()
+    }
+
+    func download(open:Bool=false) {
+        guard !busy,let package, !open || phase == .ready else {return}
+        let verifying=package.saved==package.size
+        phase=verifying ? .verifying:.downloading
+        status=verifying ? "正在校验安装包…":"正在下载更新…"
+        worker=Task { [self] in
+            defer {worker=nil}
+            do {
+                try await package.fetch { [weak self] value in
+                    await self?.progress(value)
+                }
+                try Task.checkCancellation()
+                phase = .verifying
+                status="正在校验安装包…"
+                let path=try await package.verify()
+                phase = .ready
+                status="安装包已通过校验。"
+                if open && !NSWorkspace.shared.open(path) {status="无法打开安装包，请在访达中查看。"}
+            } catch {
+                received=package.saved
+                if Task.isCancelled {
+                    phase = .paused
+                    status="下载已暂停。"
+                } else {
+                    phase = .failed
+                    status=error.localizedDescription
+                }
+            }
+        }
+    }
+
+    private func progress(_ value:Int) {received=value}
 }

@@ -244,6 +244,15 @@ enum ArticleHTML {
                 }
                 if let warning = p.unchecked { html += "<blockquote>请核对原表，未匹配的数值有 \(warning.joined(separator:"、").escaped)</blockquote>" }
                 let refs = p.anchors ?? []
+                if let chain=p.lessonRefs, !chain.isEmpty {
+                    html+="<details class='lesson'><summary>沿原文核对案例 · \(chain.count) 处摘录</summary><ol>"
+                    for i in chain where refs.indices.contains(i) {
+                        let c=refs[i]
+                        let target=Citation(page:c.page,quote:nil,rect:c.rect,start:c.start,end:c.end)
+                        html+="<li>\(c.quote?.escaped ?? "")\(target.markup(i,translated:translated))</li>"
+                    }
+                    html+="</ol></details>"
+                }
                 for (position,asset) in (p.illustrations ?? []).enumerated() {
                     let collapsed = position > 0 && (p.illustrations?.count ?? 0) > 2
                     html += "<div class='exhibit' id='\(asset.key)'>"
@@ -262,7 +271,7 @@ enum ArticleHTML {
                 }
                 let factRefs=Set((p.factRows ?? []).map(\.ref))
                 let extra=(p.cueRefs ?? []).count+(p.highlightRefs ?? []).count+(p.phrases ?? [:]).count
-                let ordinary = refs.indices.dropLast(extra).filter { refs[$0].start >= -1 && !factRefs.contains($0) }
+                let ordinary = refs.indices.dropLast(extra+(p.lessonRefs?.count ?? 0)).filter { refs[$0].start >= -1 && !factRefs.contains($0) }
                 if !ordinary.isEmpty {
                     html += "<details class='refs'><summary>核对出处　" + Set(ordinary.map { refs[$0].page+1 }).sorted().map { "P\($0)" }.joined(separator:" · ") + "</summary>"
                     for i in ordinary { html += refs[i].markup(i,translated:translated) }

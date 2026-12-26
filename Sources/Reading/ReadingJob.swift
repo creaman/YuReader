@@ -65,10 +65,12 @@ extension Reader {
         study.rerank=settings.reorders(quick:isQuick)
         let article=try await study.generate(guide,quick:isQuick,retrieval:retrieval)
         try Task.checkCancellation()
-        let result=article.notes(model:client.model,assets:guide.assets,pages:pages,quick:isQuick,cells:{ document.page(at:$0).map(Analysis.numericCells) ?? [] }) { i,q in
+        func locate(_ i:Int,_ q:String)->Citation? {
             guard let page=document.page(at:i) else { return nil }
             return Analysis.locate(page,parsed:pages[i],index:i,quote:q)
         }
+        var result=article.notes(model:client.model,assets:guide.assets,pages:pages,quick:isQuick,cells:{ document.page(at:$0).map(Analysis.numericCells) ?? [] },locate:locate)
+        guide.example.teaching?.attach(to:&result,locate:locate)
         try Library.save(result,to:isQuick ? paper.brief:paper.notes)
         publish(result,quick:isQuick,for:paper)
     }

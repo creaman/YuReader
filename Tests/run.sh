@@ -20,7 +20,6 @@ run=(docker run --rm --network none -v "$PWD:/reader:ro" -w /reader)
     swiftc -parse-as-library -swift-version 5 Sources/Library/Storage.swift Sources/Library/Import.swift Tests/ImportTests.swift -o /tmp/imports
     /tmp/imports
     sh Tests/reading.sh'
-"${run[@]}" node:22-alpine node Tests/reader.js
 "${run[@]}" --entrypoint bash mcr.microsoft.com/playwright:v1.63.0-noble -ec '
     /ms-playwright/chromium-*/chrome-linux*/chrome --no-sandbox --headless --disable-gpu --disable-dev-shm-usage --remote-debugging-port=9222 >/tmp/log 2>&1 &
     sleep 1

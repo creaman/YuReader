@@ -163,13 +163,14 @@ extension StudyArticle {
                         }
                         passage.cells=links
                         let unmatched=Evidence.missingValues(in:table,evidence:pages[a.page].text)
+                        let comparable = EvidenceAudit.comparableRows(header)
                         if unmatched.isEmpty {
-                            passage.chart=trend ? "line":(s.chart=="delta" && ri.count==2 ? "delta":"table")
+                            passage.chart=trend ? "line":(comparable && s.chart=="delta" && ri.count==2 ? "delta":"table")
                         }
                         else { passage.unchecked=unmatched }
                         let metrics=ci.map{header[$0]}.joined(separator:"、")
                         var caption="\(a.label) · P\(a.page+1)　\(metrics)"
-                        if unmatched.isEmpty,let base=ri.first,let last=ri.last,
+                        if comparable,unmatched.isEmpty,let base=ri.first,let last=ri.last,
                            let j=ci.first(where:{header[$0].lowercased().contains("avg")}) ?? ci.first,
                            let x=TableReview.number(rows[base][j]),let y=TableReview.number(rows[last][j]),
                            (y-x).isFinite,rows[base][j].contains("%")==rows[last][j].contains("%") {

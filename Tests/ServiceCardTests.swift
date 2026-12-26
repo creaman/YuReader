@@ -63,6 +63,8 @@ enum EngineMode: String, Codable { case auto }
             precondition((body["temperature"] != nil) == (type == .custom))
         }
         let qwen = ModelPolicy(provider:.bailian,model:"qwen4-max",forStudy:true)
+        precondition(qwen.requestTimeout(limit:5400)==240 && qwen.requestTimeout(limit:qwen.studyRetryLimit!)==480)
+        precondition(ModelPolicy(provider:.bailian,model:"qwen4-max").requestTimeout(limit:30000)==240)
         precondition(qwen.outputLimit(5400)==9496 && qwen.outputLimit(qwen.studyRetryLimit!)==32768)
         precondition(ModelPolicy(provider:.bailian,model:"qwen4-max").studyRetryLimit==nil)
         precondition(ModelPolicy(provider:.custom,model:"qwen4-max",forStudy:true).studyRetryLimit==nil)

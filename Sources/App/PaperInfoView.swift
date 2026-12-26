@@ -50,11 +50,9 @@ struct PaperInfoView: View {
     var body:some View {
         VStack(spacing:0) {
             HStack {
-                Image(systemName:"doc.text").foregroundStyle(.secondary)
-                Text("论文信息").font(.headline)
-                Spacer()
-                Text("\(form.draft.paper.pages) 页").foregroundStyle(.secondary)
-            }.padding(.horizontal,22).padding(.vertical,14)
+                DialogHeading(title:"论文信息",detail:"共 \(form.draft.paper.pages) 页 · 修改仅保存在论文库中。")
+                ReadingListButton(id:form.draft.paper.id)
+            }.padding(.horizontal,22).padding(.top,22).padding(.bottom,14)
             Divider()
             Form {
                 Section {
@@ -106,7 +104,7 @@ struct PaperInfoView: View {
                     do {try reader.saveInfo(form.draft); dismiss()}
                     catch {form.message=error.localizedDescription}
                 }.keyboardShortcut(.defaultAction).disabled(form.busy)
-            }.padding(.horizontal,20).padding(.vertical,13)
+            }.padding(.horizontal,22).padding(.vertical,18)
         }.frame(width:550,height:558)
         .background(Color(nsColor:.windowBackgroundColor))
         .onDisappear {form.reset?.cancel()}

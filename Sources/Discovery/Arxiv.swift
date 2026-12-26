@@ -144,7 +144,7 @@ actor ArxivService {
         try Task.checkCancellation()
         earliest = .now + .seconds(3.1)
         var request = URLRequest(url: url, timeoutInterval: 35)
-        request.setValue("YuReader/1.1 (https://yureader.xueqiusoft.com)", forHTTPHeaderField: "User-Agent")
+        request.setValue("YuReader/1.2 (https://yureader.xueqiusoft.com)", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: request)
         try Task.checkCancellation()
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {

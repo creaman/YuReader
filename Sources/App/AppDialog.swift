@@ -1,57 +1,198 @@
-import AppKit
+import SwiftUI
+
+struct DialogHeading: View {
+    let title: String
+    let detail: String
+
+    var body: some View {
+        HStack(spacing:16) {
+            Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:56,height:56)
+            VStack(alignment:.leading,spacing:4) {
+                Text(title).font(.headline)
+                Text(detail).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+            }
+            Spacer(minLength:0)
+        }
+    }
+}
 
 @MainActor enum AppDialog {
-    static func make(_ title: String = "", _ detail: String = "") -> NSAlert {
-        let alert = NSAlert()
-        alert.alertStyle = .informational
-        alert.icon = NSApp.applicationIconImage
-        alert.messageText = title
-        alert.informativeText = detail
-        return alert
+    // Explicit response codes keep button semantics independent of visual order.
+    @MainActor final class Message: NSObject {
+        private let title: String
+        private let subtitle: String
+        private let detail: String
+        private var buttons: [NSButton] = []
+        var accessoryView: NSView?
+
+        init(_ title:String, _ detail:String, subtitle:String) {
+            self.title = title
+            self.detail = detail
+            self.subtitle = subtitle
+        }
+
+        @discardableResult func addButton(withTitle label:String) -> NSButton {
+            let button = NSButton(title:label,target:self,action:#selector(finish(_:)))
+            button.tag = NSApplication.ModalResponse.alertFirstButtonReturn.rawValue + buttons.count
+            buttons.append(button)
+            return button
+        }
+
+        @objc private func finish(_ sender:NSButton) {
+            NSApp.stopModal(withCode:.init(rawValue:sender.tag))
+        }
+
+        private func content() -> NSView {
+            let width:CGFloat = buttons.count > 2 ? 400:360
+            let inner = width - 44
+            let view = NSView()
+            let stack = NSStackView()
+            stack.orientation = .vertical
+            stack.alignment = .centerX
+            stack.spacing = 12
+            let icon = NSImageView(image:NSApp.applicationIconImage)
+            icon.imageScaling = .scaleProportionallyUpOrDown
+            icon.widthAnchor.constraint(equalToConstant:56).isActive = true
+            icon.heightAnchor.constraint(equalToConstant:56).isActive = true
+            stack.addArrangedSubview(icon)
+
+            func label(_ text:String, heading:Bool = false) {
+                guard !text.isEmpty else {return}
+                let field = NSTextField(wrappingLabelWithString:text)
+                field.alignment = .center
+                field.font = heading ? .preferredFont(forTextStyle:.headline) : .systemFont(ofSize:13)
+                field.textColor = heading ? .labelColor : .secondaryLabelColor
+                field.lineBreakMode = .byWordWrapping
+                field.preferredMaxLayoutWidth = inner
+                field.widthAnchor.constraint(equalToConstant:inner).isActive = true
+                field.isSelectable = !heading
+                stack.addArrangedSubview(field)
+                if heading && !subtitle.isEmpty { stack.setCustomSpacing(5,after:field) }
+            }
+            label(title,heading:true)
+            label(subtitle)
+            label(detail)
+            if let accessoryView {
+                if accessoryView is NSProgressIndicator {
+                    accessoryView.widthAnchor.constraint(equalToConstant:inner).isActive = true
+                }
+                stack.addArrangedSubview(accessoryView)
+            }
+            let height = ceil(stack.fittingSize.height)
+            let maxHeight = max(180,min(420,(NSApp.keyWindow?.screen?.visibleFrame.height ?? 700)-160))
+            let bodyHeight = min(height,maxHeight)
+            stack.frame = NSRect(x:22,y:68,width:inner,height:height)
+            if height > bodyHeight {
+                let scroll = NSScrollView(frame:NSRect(x:12,y:68,width:width-24,height:bodyHeight))
+                scroll.drawsBackground = false
+                scroll.hasVerticalScroller = true
+                scroll.autohidesScrollers = true
+                let document = NSView(frame:NSRect(x:0,y:0,width:inner,height:height))
+                stack.setFrameOrigin(.zero)
+                document.addSubview(stack)
+                scroll.documentView = document
+                scroll.contentView.scroll(to:NSPoint(x:0,y:height-bodyHeight))
+                view.addSubview(scroll)
+            } else {
+                view.addSubview(stack)
+            }
+            view.setFrameSize(NSSize(width:width,height:bodyHeight+88))
+            let primary = buttons.firstIndex { $0.keyEquivalent != "\u{1b}" && !$0.hasDestructiveAction }
+            var ordered = buttons
+            if let primary { ordered.append(ordered.remove(at:primary)) }
+            if ordered.count == 3, let cancel = ordered.firstIndex(where: { $0.keyEquivalent == "\u{1b}" }) {
+                ordered.insert(ordered.remove(at:cancel),at:1)
+            }
+            let gap:CGFloat = 10
+            let slot = (inner - gap * CGFloat(ordered.count-1)) / CGFloat(max(1,ordered.count))
+            for (i,button) in ordered.enumerated() {
+                button.frame = NSRect(x:22+CGFloat(i)*(slot+gap),y:18,width:slot,height:32)
+                if button.hasDestructiveAction { button.contentTintColor = .systemRed }
+                view.addSubview(button)
+            }
+            return view
+        }
+
+        lazy var window: NSPanel = {
+            let view = content()
+            let panel = AppDialog.makePanel(title,size:view.frame.size)
+            panel.contentView = view
+            panel.initialFirstResponder = buttons.first { $0.keyEquivalent == "\u{1b}" } ?? buttons.first
+            AppDialog.position(panel)
+            return panel
+        }()
+
+        @discardableResult func runModal() -> NSApplication.ModalResponse {
+            defer { window.orderOut(nil) }
+            return NSApp.runModal(for:window)
+        }
     }
 
-    static func notify(_ detail: String, title: String = "") {
+    static func make(_ title: String, _ detail: String, subtitle:String = "") -> Message {
+        Message(title,detail,subtitle:subtitle)
+    }
+
+    static func notify(_ detail: String, title: String = "操作未完成") {
         let alert = make(title, detail)
-        alert.addButton(withTitle:"好")
+        alert.addButton(withTitle:"好").keyEquivalent = "\r"
         alert.runModal()
     }
 
-    // Return must never trigger a destructive or billable operation.
-    static func confirm(_ title: String, _ detail: String, action: String,
+    static func confirm(_ title: String, _ detail: String, subtitle:String = "", action: String,
                         destructive: Bool = true, accessory: NSView? = nil) -> Bool {
-        let alert = make(title, detail)
+        let alert = make(title, detail, subtitle:subtitle)
         alert.accessoryView = accessory
         alert.addButton(withTitle:"取消").keyEquivalent = "\u{1b}"
         let button = alert.addButton(withTitle:action)
         button.hasDestructiveAction = destructive
-        button.keyEquivalent = ""
         return alert.runModal() == .alertSecondButtonReturn
     }
 
-    static func input(_ title: String, detail: String = "", placeholder: String,
-                      initial: String = "", action: String = "保存",
-                      validate: @escaping (String) -> String? = { _ in nil }) -> String? {
-        let panel = NSPanel(contentRect:NSRect(x:0,y:0,width:420,height:158),
+    static func confirmAnnotationRemoval() -> Bool {
+        confirm("删除这条批注吗？","高亮和备注将一起删除，可在当前论文中按 ⌘Z 撤销。",action:"删除")
+    }
+
+    static func makePanel(_ title:String, size:NSSize) -> NSPanel {
+        let panel = NSPanel(contentRect:NSRect(origin:.zero,size:size),
                             styleMask:[.titled,.fullSizeContentView],backing:.buffered,defer:false)
         panel.title = title
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
         panel.isReleasedWhenClosed = false
-        let editor = NameEditor(initial:initial,placeholder:placeholder,action:action,validate:validate)
-        panel.contentView = editor
-        editor.configure(title,detail)
-        panel.initialFirstResponder = editor.field
+        return panel
+    }
+
+    static func position(_ panel:NSPanel) {
         panel.center()
         if let parent = NSApp.keyWindow {
             panel.setFrameOrigin(NSPoint(x:parent.frame.midX-panel.frame.width/2,y:parent.frame.midY-panel.frame.height/2))
         }
+        panel.setFrameOrigin(panel.constrainFrameRect(panel.frame,to:panel.screen).origin)
+    }
+
+    static func addHeading(_ title:String, _ detail:String, to view:NSView) {
+        let heading = NSHostingView(rootView:DialogHeading(title:title,detail:detail))
+        heading.frame = NSRect(x:22,y:view.bounds.height-78,width:view.bounds.width-44,height:56)
+        heading.autoresizingMask = [.width,.minYMargin]
+        view.addSubview(heading)
+    }
+
+    static func input(_ title: String, detail: String = "", placeholder: String,
+                      initial: String = "", action: String = "保存",
+                      validate: @escaping (String) -> String? = { _ in nil }) -> String? {
+        let panel = makePanel(title,size:NSSize(width:420,height:182))
+        let editor = NameEditor(initial:initial,placeholder:placeholder,action:action,validate:validate)
+        panel.contentView = editor
+        editor.configure(title,detail)
+        panel.initialFirstResponder = editor.field
+        position(panel)
         defer { panel.orderOut(nil) }
         guard NSApp.runModal(for:panel) == .OK, editor.save.isEnabled else { return nil }
         return editor.value
     }
 
     private final class NameEditor: NSView, NSTextFieldDelegate {
-        private var compactHeight:CGFloat = 158
+        private let compactHeight:CGFloat = 182
         let field = NSTextField()
         private let hint = NSTextField(labelWithString:"")
         let save: NSButton
@@ -66,7 +207,7 @@ import AppKit
             save = NSButton(title:action,target:nil,action:nil)
             cancel = NSButton(title:"取消",target:nil,action:nil)
             self.validate = validate
-            super.init(frame:NSRect(x:0,y:0,width:420,height:158))
+            super.init(frame:NSRect(x:0,y:0,width:420,height:182))
             field.frame = NSRect(x:94,y:64,width:304,height:26)
             field.bezelStyle = .roundedBezel
             field.placeholderString = placeholder
@@ -85,21 +226,15 @@ import AppKit
         }
 
         func configure(_ title:String,_ detail:String) {
-            compactHeight = detail.isEmpty ? 148 : 176
-            window?.setContentSize(NSSize(width:420,height:compactHeight))
-            let icon = NSImageView(image:NSApp.applicationIconImage)
-            icon.imageScaling = .scaleProportionallyUpOrDown
-            icon.frame = NSRect(x:22,y:compactHeight-78,width:56,height:56)
-            let heading = NSTextField(labelWithString:title)
-            heading.font = .preferredFont(forTextStyle:.headline)
-            heading.frame = NSRect(x:94,y:compactHeight-42,width:304,height:20)
-            let caption = NSTextField(labelWithString:detail)
-            caption.textColor = .secondaryLabelColor
-            caption.frame = NSRect(x:94,y:compactHeight-67,width:304,height:20)
-            for view in [icon,heading,caption,field] as [NSView] { view.autoresizingMask = .minYMargin }
-            for view in [icon,heading,caption,save,cancel] as [NSView] { addSubview(view) }
+            AppDialog.addHeading(title,detail,to:self)
+            let label = NSTextField(labelWithString:"名称")
+            label.frame = NSRect(x:22,y:68,width:60,height:18)
+            label.autoresizingMask = .minYMargin
+            addSubview(label)
+            field.autoresizingMask = .minYMargin
+            for view in [save,cancel] as [NSView] { addSubview(view) }
             for (i,button) in [save,cancel].enumerated() {
-                button.frame = NSRect(x:320-i*88,y:18,width:82,height:32)
+                button.frame = NSRect(x:320-i*88,y:18,width:78,height:32)
                 button.target = self
                 button.action = #selector(finish(_:))
             }
@@ -143,4 +278,40 @@ import AppKit
             save.isEnabled = !value.isEmpty && value != initial && message == nil
         }
     }
+}
+
+@MainActor final class RoundedTextBox: NSView {
+    let scroll = NSScrollView()
+
+    override init(frame:NSRect) {
+        super.init(frame:frame)
+        wantsLayer = true
+        layer?.cornerRadius = 8
+        layer?.cornerCurve = .continuous
+        layer?.masksToBounds = true
+        scroll.frame = bounds.insetBy(dx:1,dy:1)
+        scroll.autoresizingMask = [.width,.height]
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.wantsLayer = true
+        scroll.layer?.cornerRadius = 7
+        scroll.layer?.cornerCurve = .continuous
+        scroll.layer?.masksToBounds = true
+        addSubview(scroll)
+        updateBorder()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateBorder()
+    }
+
+    private func updateBorder() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            let dark = effectiveAppearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua
+            layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(dark ? 0.24:0.16).cgColor
+        }
+    }
+
+    required init?(coder:NSCoder) { nil }
 }

@@ -43,7 +43,7 @@ struct ServiceCard: View {
             } else {
                 detail = "保存后将清除此服务的本地密钥和模型分配。"
             }
-            guard AppDialog.confirm("移除「\(service.displayName)」？", detail, action:"移除") else { return }
+            guard AppDialog.confirm("移除这个模型服务吗？", detail, subtitle:"「\(service.displayName)」", action:"移除") else { return }
         }
         guard form.draft.removeConnection(id, replacingWith: next?.id) else { return }
         form.keys[id] = nil

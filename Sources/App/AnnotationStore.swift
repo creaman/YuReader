@@ -67,6 +67,7 @@ enum AnnotationStore {
               range==text.range(of:old.text,options:[.backwards,.literal]),
               let selection=page.selection(for:range),selection.string==old.text,
               var row=TextHighlight(selection,in:doc) else {return nil}
+        row.modified=old.modified
         row.id=old.id
         row.color=old.color
         row.note=old.note

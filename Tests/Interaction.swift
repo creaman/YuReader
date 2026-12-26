@@ -20,17 +20,28 @@ import PDFKit
         if !file.fileExists(atPath:doc.original.path) {try file.copyItem(at:source,to:doc.original)}
         reader.papers=[doc];reader.current=doc.id;reader.original=PDFDocument(url:doc.original)
         let popup=DownloadPopup()
+        let longTitle = String(repeating:"中文论文",count:100)
+        let files = DownloadFormat.allCases.map { $0.filename(longTitle) }
+        precondition(Set(files).count == files.count && files.allSatisfy { $0.utf8.count <= 225 })
+        precondition(DownloadFormat.quickMD.filename(longTitle).hasSuffix(" - 速读.md"))
+        precondition(DownloadFormat.original.filename(" ... ")=="YuReader.pdf")
+        precondition(!DownloadFormat.deep.filename(".a/b:c").contains("/"))
+        reader.showSavedFile(root.appendingPathComponent("测试.md"))
+        guard case .reveal(let destination)?=reader.notice?.action, destination.lastPathComponent=="测试.md" else {fatalError()}
+        reader.notice=nil
+        print("PASS unique long names, visible fallback and Finder destination")
         func check(_ states:[Bool]) {
             let menu=popup.makeMenu(reader)
-            precondition(menu.items.count==5 && menu.items[2].isSeparatorItem)
+            precondition(menu.items.count==8 && menu.items[2].isSeparatorItem && menu.items[5].isSeparatorItem)
             let options=menu.items.filter{!$0.isSeparatorItem}
-            precondition(options.map(\.title)==["原文","中文译文","速读","精读"])
-            precondition(options.map(\.isEnabled)==states)
-            for (i,item) in options.enumerated() {
-                precondition(item.view == nil && item.image?.isValid == true)
-                if states[i] {
-                    menu.performActionForItem(at:menu.index(of:item))
-                    precondition(popup.selection == DownloadFormat.allCases[i])
+            precondition(options.map(\.title)==["原文","中文译文","速读","精读","批注与备注 · Markdown","论文引用 · BibTeX"])
+            precondition(options.map(\.isEnabled)==states+[false,true])
+            for item in options {
+                precondition(item.image?.isValid == true)
+                for leaf in item.submenu?.items ?? [item] where leaf.isEnabled {
+                    precondition(leaf.image?.isValid == true)
+                    leaf.menu!.performActionForItem(at:leaf.menu!.index(of:leaf))
+                    precondition(popup.selection == DownloadFormat(rawValue:leaf.tag))
                 }
             }
         }
@@ -73,7 +84,27 @@ import PDFKit
             precondition(file.contentsEqual(atPath:request.source.path,andPath:target.path))
             print("PASS PDF export",target.lastPathComponent)
         }
+        let bib = DownloadRequest(.bibtex,reader:reader)!.writing!
+        let bibText = try bib.render()
+        precondition(bibText.contains("Sample \\& Guide") && !bibText.contains("author ="))
+        let special = Paper(id:"test",title:"50%_x & {a} #1",pages:1)
+        let escaped = BibTeXExport.entry(special,metadata:nil)
+        precondition(escaped.contains("50\\%\\_x \\& \\{a\\} \\#1"))
+        precondition(ReadingMarkdown.literal("<img> [a](b)").contains("&lt;img&gt; \\[a\\]"))
+        var annotated=quick
+        annotated[0].passages[0].lessonRefs=[0,999]
+        annotated[0].passages[0].anchors=[Citation(page:1,quote:"case <tag>\nnext",rect:nil,start:0,end:0)]
+        let withSource=ReadingMarkdown.article(annotated,paper:doc,metadata:nil)
+        precondition(withSource.contains("> 原文第 2 页 · case &lt;tag&gt;\n> next"))
+        print("PASS exported case evidence keeps source pages and escaped excerpts")
         for isQuick in [true,false] {
+            let writing=DownloadRequest(isQuick ? .quickMD : .deepMD,reader:reader)!.writing!
+            let markdown=try writing.render()
+            let edition=isQuick ? quick:deep
+            precondition(edition.allSatisfy{markdown.contains("## "+ReadingMarkdown.literal($0.chapter))})
+            precondition(writing.filename.hasSuffix(".md"))
+            print("PASS Markdown",writing.filename,markdown.utf8.count)
+
             reader.selectArticle(!isQuick)
             reader.switchPDF(isQuick ? .comparison:.original)
             reader.showNotes(false)
@@ -178,6 +209,17 @@ import PDFKit
         precondition(reader.importDrop([source],to:"stars"))
         await reader.importTask?.value
         precondition(reader.papers.count==2 && reader.organizer.stars.count==1 && reader.place==before)
+        precondition(reader.importDrop([source],to:"all",openSingle:true))
+        reader.filters.later=true
+        await reader.importTask?.value
+        precondition(reader.filters.later && reader.place==before)
+        reader.filters=LibraryFilters()
+        precondition(reader.importDrop([source],to:"all",openSingle:true))
+        reader.discovering=true
+        await reader.importTask?.value
+        precondition(reader.discovering && reader.place==before)
+        reader.returnToLibrary()
+        print("PASS pending import respects filters and discovery")
         precondition(reader.importDrop([source],to:"all",openSingle:true))
         await reader.importTask?.value
         precondition(reader.current != doc.id)

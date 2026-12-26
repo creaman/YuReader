@@ -68,7 +68,7 @@ struct ChatPanel:View {
             Menu {
                 Button("重命名…") {
                     let thread = chat.thread
-                    if let title = AppDialog.input("重命名会话", placeholder:"会话标题", initial:thread.title),
+                    if let title = AppDialog.input("重命名会话", detail:"修改会话标题不会改变问答内容。", placeholder:"会话标题", initial:thread.title),
                        chat.thread.id == thread.id {
                         chat.thread.title = title
                         chat.save()
@@ -76,7 +76,7 @@ struct ChatPanel:View {
                 }.disabled(chat.thread.turns.isEmpty)
                 Button("删除会话…",role:.destructive) {
                     let thread = chat.thread
-                    if AppDialog.confirm("删除会话「\(thread.title)」？", "此会话的问答记录将永久删除。", action:"删除") {
+                    if AppDialog.confirm("删除这条会话吗？", "此会话的问答记录将永久删除。", subtitle:"「\(thread.title)」", action:"删除") {
                         chat.erase(thread.id)
                     }
                 }

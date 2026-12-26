@@ -16,7 +16,8 @@ enum Library {
     static let logs = userLibrary.appendingPathComponent("Logs/" + identifier, isDirectory: true)
     static let tasks = root.appendingPathComponent("tasks.json")
     static let discoveryCache = cache.appendingPathComponent("Discovery",isDirectory:true)
-    static let clearableStorage = [downloads, logs, discoveryCache]
+    static let updates = cache.appendingPathComponent("Updates",isDirectory:true)
+    static let clearableStorage = [downloads, logs, discoveryCache, updates]
 
     static let cleanupTargets = [cache, logs,
             userLibrary.appendingPathComponent("HTTPStorages/" + identifier),

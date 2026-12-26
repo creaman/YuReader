@@ -30,6 +30,7 @@ struct Passage: Codable, Equatable {
     var demo:ReadingDemo?
     var explanation: String
     var diagram: ReadingDiagram?
+    var lessonRefs:[Int]?
     var cueRefs: [Int]?
     var highlights: [ReadingCue]?
     var highlightRefs: [Int]?

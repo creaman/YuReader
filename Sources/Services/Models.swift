@@ -74,7 +74,8 @@ struct Client {
         }
         let policy=self.policy
         let budget=policy.outputLimit(limit)
-        var request = URLRequest(url: base.appendingPathComponent("chat/completions"), timeoutInterval: timeout ?? policy.timeout)
+        let interval = timeout ?? policy.requestTimeout(limit:limit)
+        var request = URLRequest(url: base.appendingPathComponent("chat/completions"), timeoutInterval: interval)
         request.httpMethod = "POST"
         request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -83,7 +84,7 @@ struct Client {
         body = policy.body(body,limit:limit)
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let config=URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest=timeout ?? policy.timeout
+        config.timeoutIntervalForRequest=interval
         config.timeoutIntervalForResource=timeout ?? policy.timeout*2
         let session=ModelTransport.session(config)
         defer { session.finishTasksAndInvalidate() }

@@ -6,10 +6,10 @@ struct DownloadBar: View {
 
     var body: some View {
         Button { popup.present(for:reader) } label: {
-            Label("下载", systemImage:"arrow.down.to.line")
+            Label("导出", systemImage:"arrow.down.to.line")
         }
         .background(DownloadAnchor(popup:popup).allowsHitTesting(false))
-        .help("下载原文、中文译文、速读或精读")
+        .help("导出 PDF、解读、批注或论文引用")
     }
 }
 
@@ -30,19 +30,33 @@ private struct DownloadAnchor: NSViewRepresentable {
     @objc private func choose(_ item:NSMenuItem) { selection = DownloadFormat(rawValue:item.tag) }
 
     func makeMenu(_ reader:Reader)->NSMenu {
-        let menu = NSMenu(title:"下载")
+        let menu = NSMenu(title:"导出")
         menu.autoenablesItems = false
-        for format in DownloadFormat.allCases {
-            if format == .quick {menu.addItem(.separator())}
-            let item = NSMenuItem(title:format.title,action:#selector(choose(_:)),keyEquivalent:"")
-            item.target = self
-            item.tag = format.rawValue
-            item.isEnabled = DownloadRequest(format,reader:reader) != nil
-            let kind = format.html ? "HTML" : "PDF"
-            item.image = NSImage(systemSymbolName:format.symbol, accessibilityDescription:kind)
-            item.setAccessibilityLabel(format.title + " " + kind)
-            menu.addItem(item)
+        func item(_ format: DownloadFormat, _ title: String? = nil) -> NSMenuItem {
+            let option = NSMenuItem(title:title ?? format.title,action:#selector(choose(_:)),keyEquivalent:"")
+            option.target = self
+            option.tag = format.rawValue
+            option.isEnabled = DownloadRequest(format,reader:reader) != nil
+            option.image = NSImage(systemSymbolName:format.symbol,accessibilityDescription:nil)
+            return option
         }
+        menu.addItem(item(.original))
+        menu.addItem(item(.chinese))
+        menu.addItem(.separator())
+        for format in [DownloadFormat.quick,.deep] {
+            let parent = item(format)
+            parent.action = nil
+            parent.image = NSImage(systemSymbolName:format == .quick ? "bolt" : "book",accessibilityDescription:nil)
+            let sub = NSMenu(title:format.title)
+            sub.autoenablesItems = false
+            sub.addItem(item(format,"网页 · HTML"))
+            sub.addItem(item(format == .quick ? .quickMD : .deepMD))
+            parent.submenu = sub
+            menu.addItem(parent)
+        }
+        menu.addItem(.separator())
+        menu.addItem(item(.annotations))
+        menu.addItem(item(.bibtex))
         return menu
     }
 

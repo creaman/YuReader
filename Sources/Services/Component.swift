@@ -187,8 +187,8 @@ enum EngineKind:String,CaseIterable {
     }
     func require(_ kind:EngineKind,paper:Paper,reason:String) async throws -> Bool {
         if running[kind] == nil && kind.executable == nil {
-            let alert = AppDialog.make("为《\(paper.title)》安装 \(kind.title)？",
-                "\(reason)\n依赖约 \(kind.size)，首次使用还需下载模型资源。可在设置中查看进度、暂停或离线导入。")
+            let alert = AppDialog.make("安装\(kind.title)吗？",
+                "\(reason)\n依赖约 \(kind.size)，首次使用还需下载模型资源。可在设置中查看进度、暂停或离线导入。",subtitle:"《\(paper.title)》")
             alert.addButton(withTitle:"安装并继续")
             if kind == .miner { alert.addButton(withTitle:"本次用基础解析") }
             alert.addButton(withTitle:"取消任务").keyEquivalent = "\u{1b}"

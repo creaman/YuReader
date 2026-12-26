@@ -10,9 +10,10 @@ struct StorageSettings: View {
     @EnvironmentObject var reader: Reader
     @ObservedObject var form: Draft
     @ObservedObject private var components = Components.shared
+    @ObservedObject private var updater = UpdateChecker.shared
     @StateObject var state = StorageState()
 
-    var busy: Bool { reader.transferring || reader.download.active != nil || reader.importProgress != nil || reader.queue.count > 0 || !components.running.isEmpty }
+    var busy: Bool { updater.busy || reader.transferring || reader.download.active != nil || reader.importProgress != nil || reader.queue.count > 0 || !components.running.isEmpty }
 
     var body: some View {
         Section {
@@ -75,9 +76,10 @@ struct StorageSettings: View {
     }
 
     private func clearCache() {
-        guard confirm("清理应用缓存与日志？", "安装缓存、热门论文缓存和诊断日志将移至废纸篓。保留论文、组件和模型。", "清理") else { return }
+        guard confirm("清理应用缓存与日志？", "更新安装包、安装缓存、热门论文缓存和诊断日志将移至废纸篓。保留论文、组件和模型。", "清理") else { return }
         do {
             reader.discovery.home.clearCache()
+            updater.clearProgress()
             for url in Library.clearableStorage { try trash(url) }
             state.message = ""
         } catch { state.message = error.localizedDescription }

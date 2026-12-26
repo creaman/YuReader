@@ -146,7 +146,7 @@ extension Reader {
     func refreshSummary(_ paper:Paper, record:PaperMetadata?) {
         guard let i=papers.firstIndex(where:{$0.id==paper.id}) else {return}
         let item=papers[i].displaying(record)
-        if item.title != papers[i].title {papers[i]=item}
+        if item.title != papers[i].title {papers[i]=item; marks.rename(item)}
         summaries[item.id]=PaperSummary(item,record)
     }
 

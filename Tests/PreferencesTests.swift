@@ -9,7 +9,7 @@ import Foundation
         precondition(Library.cache.lastPathComponent == identifier)
         precondition(Library.downloads.deletingLastPathComponent().path == Library.cache.path)
         precondition(Library.root.path != Library.cache.path)
-        precondition(Library.clearableStorage == [Library.downloads, Library.logs, Library.discoveryCache])
+        precondition(Library.clearableStorage == [Library.downloads, Library.logs, Library.discoveryCache, Library.updates])
         precondition(!Library.clearableStorage.contains(Library.cache))
         for url in [Library.settings, Library.papers, Library.engines] {
             precondition(url.deletingLastPathComponent().path == Library.root.path)

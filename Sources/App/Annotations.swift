@@ -78,12 +78,8 @@ import PDFKit
         quote.lineBreakMode = .byTruncatingTail
         quote.textColor = .secondaryLabelColor
         quote.frame=NSRect(x:16,y:159,width:284,height:37)
-        let scroll=NSScrollView(frame:NSRect(x:14,y:48,width:288,height:104))
-        scroll.hasVerticalScroller=true
-        scroll.autohidesScrollers=true
-        scroll.wantsLayer=true
-        scroll.layer?.cornerRadius=8
-        scroll.layer?.masksToBounds=true
+        let textBox=RoundedTextBox(frame:NSRect(x:14,y:48,width:288,height:104))
+        let scroll=textBox.scroll
         input.isRichText=false
         input.allowsUndo=true
         input.font = .systemFont(ofSize:14)
@@ -102,7 +98,7 @@ import PDFKit
         status.textColor = .secondaryLabelColor
         status.font = .systemFont(ofSize:11)
         status.frame=NSRect(x:17,y:16,width:210,height:16)
-        for item in [title,dot,quote,scroll,status,done] {box.addSubview(item)}
+        for item in [title,dot,quote,textBox,status,done] {box.addSubview(item)}
         view=box
     }
     func show(_ pop:NSPopover,at rect:CGRect,in view:NSView) {
@@ -175,11 +171,11 @@ extension Reader {
             return x.minX<y.minX
         }
     }
-    func locateAnnotation(_ row:AnnotationRow) {
+    func locateAnnotation(_ row:AnnotationRow, record:Bool=true) {
         let v=row.translated ? second:sourceView
         guard v.highlights.records.contains(where:{$0.id==row.id}),
               let page=v.document?.page(at:row.page) else {return}
-        markLocation()
+        if record {markLocation()}
         sourceView.highlights.dismiss()
         second.highlights.dismiss()
         if !dual {switchPDF(row.translated ? .chinese:.original)}

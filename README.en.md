@@ -1,16 +1,20 @@
 # YuReader · 柚读
 
-**1.1.0 · Build 111**　 Apple Silicon · macOS 14+ · AGPL-3.0-only
+**1.2.0 · Build 119**　 Apple Silicon · macOS 14+ · AGPL-3.0-only
+
+YuReader is an open-source PDF reader for Apple silicon Macs. Find papers on arXiv, read the original alongside a Chinese translation, and follow citations back to the PDF. Search your annotations across papers and export notes and references for writing. The interface and user guide are in Chinese.
 
 [Website](https://yureader.xueqiusoft.com/) · [中文](README.md) · [User guide](Docs/GUIDE.md) · [Build](Docs/BUILD.md) · [Privacy](Docs/PRIVACY.md) · [Third-party notices](Docs/THIRD_PARTY.md)
 
-YuReader is an open-source macOS app for finding papers on arXiv and reading them in Chinese alongside the original PDF. Search, follow topics and trace answers back to cited passages in one window. The interface and guides are in Chinese.
+The download link points to the latest stable release. Check the version on GitHub before installing.
 
 ## Get YuReader
 
 Download the signed `YuReader.dmg` and checksum from [GitHub Releases](https://github.com/creaman/YuReader/releases/latest). Quit YuReader, open the image and drag the app to Applications. Check the installed version and build in About YuReader.
 
-Finish pending tasks and back up your library before upgrading. Version 1.1 can restore 1.0 backups. New backups include followed topics and require a reader that supports the new format.
+Finish pending tasks and back up your library before upgrading. Open your existing 1.1 library or restore a 1.1 backup. Keep the pre-upgrade backup and avoid writing to the upgraded library with older versions.
+
+Starting with 1.2, choose **Check for Updates** in the app menu. You can pause and resume downloads. After verification, open the disk image, quit YuReader and drag the app to Applications.
 
 ## From search to source
 
@@ -27,6 +31,10 @@ Search by title, author, category or arXiv ID. YuReader can translate a Chinese 
 Save a search or follow an arXiv category. Refresh the feed to see recent submissions, then filter by unread status. A paper that matches several topics appears once in the combined feed.
 
 ![Follow a research topic](Docs/images/following.png)
+
+### Plan your reading
+
+Bookmark a result to download it and add it to Read Later. In the library, combine filters to find unread papers from a particular year or papers with a translation. Opening a paper keeps it on the list. Removing it from Read Later leaves the PDF and its annotations in your library.
 
 ### Read the original and the translation together
 
@@ -48,6 +56,18 @@ Follow an internal citation to its bibliography entry. For supported external re
 
 ![Check a claim with SideChat](Docs/images/sidechat.png)
 
+## From annotations to a draft
+
+In **My Annotations** (我的批注), search paper titles, selected passages and comments together. Filter by language, highlight color or notes, then select a match to reopen the passage.
+
+| What you need | Where to export | Format |
+| --- | --- | --- |
+| Selected excerpts with notes and page numbers | Filter My Annotations, then export the results | Markdown |
+| An overview or detailed reading | Export from the reading toolbar | Interactive HTML or Markdown |
+| References for a bibliography | Export one paper or the filtered library list | BibTeX |
+
+Review private comments and check author names, year and venue before sharing.
+
 ## Local reading and model services
 
 Drag a PDF into your library and press ⌘K to switch papers or ⌘F to find text. Local reading, annotations and English arXiv searches require no model key. Search and topic refresh need a network connection.
@@ -62,7 +82,7 @@ Building YuReader requires macOS 14 or later on Apple Silicon and Xcode Command 
 git clone https://github.com/creaman/YuReader.git
 cd YuReader
 ./build.sh --app
-open build/1.1.0/YuReader.app
+open build/1.2.0/YuReader.app
 ```
 
 Local builds use an ad hoc signature. The first build fetches a checksum-verified private runtime archive. No system Python or Docker installation is required to build or use the app. Back up your library before testing. Backups exclude API keys.

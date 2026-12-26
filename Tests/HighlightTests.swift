@@ -172,6 +172,13 @@ import CryptoKit
                 precondition(translated.records.contains{$0.id==valid.id && $0.note==valid.note})
                 precondition(!translated.records.contains{$0.id==short.id})
                 let archived=r.archivedAnnotations()
+                r.changeScope("annotations")
+                let indexed=r.marks.results.filter{$0.id.paper==p.id && $0.id.translated}
+                precondition(indexed.filter{$0.id.uuid==valid.id}.count==1)
+                precondition(indexed.contains{$0.id.uuid==valid.id && !$0.archived})
+                let missing=indexed.first{$0.id.uuid==short.id}!
+                precondition(missing.archived && r.openMark(missing)==nil)
+                r.changeScope("all")
                 precondition(archived.contains(short))
                 precondition(!archived.contains(valid))
                 let page=r.second.document!.page(at:0)!
@@ -193,6 +200,31 @@ import CryptoKit
             try await Task.sleep(for:.milliseconds(10))
         }
         precondition(count==46 && paired==18 && scans==2)
+        r.changeScope("annotations")
+        let catalog=r.marks
+        let all=catalog.results
+        precondition(all.count==catalog.count && Set(all.map(\.id)).count==all.count)
+        for mark in all where !mark.archived {
+            guard let entry=r.openMark(mark) else {fatalError("Missing library mark")}
+            precondition(r.scope=="annotations" && r.current==mark.id.paper && entry.id==mark.id.uuid)
+            precondition(r.activePDF === (mark.id.translated ? r.second:r.sourceView))
+        }
+        let keep=r.current
+        catalog.query=all[0].id.paper
+        precondition(!catalog.results.isEmpty && catalog.results.allSatisfy{$0.id.paper==all[0].id.paper})
+        let first = all[0]
+        catalog.query = first.id.paper + "  " + String(first.row.entry.text.prefix(5))
+        precondition(catalog.results.contains { $0.id == first.id })
+        catalog.query = first.id.paper + " 不存在的备注关键词"
+        precondition(catalog.results.isEmpty)
+        catalog.query=""
+        catalog.filter=MarkFilter(translated:true,notesOnly:true)
+        precondition(!catalog.results.isEmpty && catalog.results.allSatisfy{$0.id.translated && $0.row.entry.note != nil})
+        catalog.filter=MarkFilter()
+        precondition(r.current==keep)
+        print("CATALOG",all.count)
+        r.changeScope("all")
+        r.clearSelection()
         let paper=r.papers.first{(try? MetadataStore.load($0)?.originalFilename)=="Adam.pdf"}!
         r.select(paper.id);r.switchPDF(.comparison);r.layoutPDFs()
         let v=r.sourceView,h=v.highlights,doc=v.document!

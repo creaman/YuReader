@@ -75,6 +75,7 @@ extension ArticleHTML {
 struct DownloadRequest {
     let paper:Paper
     let format:DownloadFormat
+    let writing: WritingExport?
     let notes:[Note]
 
     @MainActor init?(_ format:DownloadFormat,reader:Reader) {
@@ -82,11 +83,21 @@ struct DownloadRequest {
         self.paper=paper
         self.format=format
         switch format {
-        case .quick: notes=reader.briefNotes
-        case .deep: notes=reader.deepNotes
-        case .original,.chinese: notes=[]
+        case .quick,.quickMD: notes=reader.briefNotes
+        case .deep,.deepMD: notes=reader.deepNotes
+        default: notes=[]
         }
-        if format.html && (notes.isEmpty || notes.count != notes.first?.topicCount) {return nil}
+        switch format {
+        case .quickMD,.deepMD:
+            writing = WritingExport(content:.article(paper,notes),title:paper.title,suffix:format.filenameSuffix)
+        case .annotations:
+            guard reader.marks.hasMarks(paper.id) else {return nil}
+            writing = WritingExport(content:.annotations(reader.marks.entries(for:paper.id),[paper]),title:paper.title,suffix:format.filenameSuffix)
+        case .bibtex:
+            writing = WritingExport(content:.references([paper]),title:paper.title)
+        default: writing = nil
+        }
+        if (format.html || format == .quickMD || format == .deepMD) && (notes.isEmpty || notes.count != notes.first?.topicCount) {return nil}
         if format == .chinese && !reader.available {return nil}
         guard FileManager.default.fileExists(atPath:source.path) else {return nil}
     }
@@ -94,7 +105,9 @@ struct DownloadRequest {
     var source:URL {format == .chinese ? paper.translation:paper.original}
 
     func write(to destination:URL,template:URL?) async throws {
-        if format.html {
+        if let writing {
+            try writing.render().write(to:destination,atomically:true,encoding:.utf8)
+        } else if format.html {
             guard let template else {throw ReaderError("找不到解读模板。")}
             let html=try await ArticleExport().html(paper:paper,notes:notes,source:source,template:template)
             try html.write(to:destination,atomically:true,encoding:.utf8)
@@ -106,7 +119,9 @@ struct DownloadRequest {
 
 extension Reader {
     func download(_ format:DownloadFormat) {
+        if format == .annotations && !flushAnnotations() {return}
         guard let request=DownloadRequest(format,reader:self) else {return}
+        if let writing = request.writing { previewExport(writing); return }
         let panel=NSSavePanel()
         panel.allowedContentTypes=format.html ? [.html]:[.pdf]
         panel.nameFieldStringValue=format.filename(request.paper.title)
@@ -114,6 +129,7 @@ extension Reader {
         Task {
             do {
                 try await request.write(to:destination,template:Bundle.main.url(forResource:"reader",withExtension:"html"))
+                showSavedFile(destination)
             } catch {self.error=error.localizedDescription}
         }
     }

@@ -19,6 +19,11 @@ struct TextHighlight:Codable, Equatable {
         let page:Int
         let rect:CGRect
     }
+    var modified: Date?
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.id == rhs.id && lhs.note == rhs.note && lhs.text == rhs.text &&
+        lhs.lines == rhs.lines && lhs.color == rhs.color
+    }
     var id=UUID()
     var note:String?
     let text:String
@@ -116,6 +121,7 @@ private final class ReaderInk:PDFAnnotation {}
         cached.removeObject(forKey:doc)
         do {
             let url=try AnnotationStore.location(paper,translated:translated)
+            let migrate = translated && !FileManager.default.fileExists(atPath:url.path)
             records=try AnnotationStore.load(url,document:doc,translated:translated){notice?($0)}
             let ids=Set(records.map(\.id))
             for id in Array(ink.keys) where !ids.contains(id) { erase(id) }
@@ -131,6 +137,7 @@ private final class ReaderInk:PDFAnnotation {}
                 }
             }
             file=url
+            if migrate && !records.isEmpty { didMigrate?(paper) }
             monitor=NSEvent.addLocalMonitorForEvents(matching:[.leftMouseDown,.leftMouseUp,.scrollWheel,.keyDown]) { [weak self] event in
                 guard let self else {return event}
                 return self.handle(event)
@@ -169,10 +176,13 @@ private final class ReaderInk:PDFAnnotation {}
         let prior=records.first{$0.id==id}
         if prior==entry {return true}
         var next=records.filter{$0.id != id}
+        var entry = entry
+        if entry != nil { entry?.modified = Date() }
         if let entry {next.append(entry)}
         do {try AnnotationStore.save(next,to:file)}
         catch {failure?("批注未保存，请检查存储空间和目录权限。");return false}
         records=next
+        didSave?(file.deletingLastPathComponent().lastPathComponent, translated, id, entry)
         if prior?.lines != entry?.lines {
             erase(id)
             if let entry {paint(entry,in:doc)}
@@ -180,6 +190,14 @@ private final class ReaderInk:PDFAnnotation {}
         if let entry {update(entry)}
         if register {history?.record(self,before:prior,after:entry,session:session)}
         return true
+    }
+
+    var didMigrate: ((Paper) -> Void)?
+    var didSave: ((String, Bool, UUID, TextHighlight?) -> Void)?
+
+    func editExisting(_ entry: TextHighlight) {
+        present(entry)
+        if pending?.id == entry.id { editNote() }
     }
 
     func commit(_ color:HighlightColor?) {
@@ -239,6 +257,7 @@ private final class ReaderInk:PDFAnnotation {}
         for mark in ink[entry.id] ?? [] {
             mark.color=entry.color.ink
             DispatchQueue.main.asyncAfter(deadline:.now()+0.8) { [weak mark] in
+                guard mark?.color == entry.color.ink else {return}
                 mark?.color=entry.color.ink.withAlphaComponent(0.62)
             }
         }
@@ -421,9 +440,7 @@ private final class ReaderInk:PDFAnnotation {}
     @objc private func remove() {
         guard let entry=pending else {return}
         if entry.note != nil {
-            guard AppDialog.confirm("移除高亮和备注？",
-                "可在当前论文中按 ⌘Z 撤销。",
-                action:"移除"),ink[entry.id] != nil else {return}
+            guard AppDialog.confirmAnnotationRemoval(),ink[entry.id] != nil else {return}
             pending=entry
         }
         commit(nil)

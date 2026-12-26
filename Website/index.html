@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="柚读 YuReader 是为 Mac 打造的开源 AI 论文阅读器。检索 arXiv、关注研究领域、对照中英文 PDF 阅读，从解读和问答中的引用回到原文。">
+<meta name="description" content="柚读 YuReader 是为 Mac 打造的开源 AI 论文阅读器。检索 arXiv，对照中英文 PDF 阅读，从解读和问答回到原文，跨论文查找批注并导出 Markdown 和 BibTeX。">
 <title>柚读 YuReader · 开源 AI 论文阅读器</title>
 <link rel="icon" href="assets/icon.png">
 <script>try{if((localStorage.getItem('yu-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark':'light'))==='dark')document.documentElement.dataset.theme='dark'}catch{}</script>
@@ -31,7 +31,7 @@
  <div class="wrap navbar">
   <a class="brand" href="#home"><img src="assets/mark.svg" alt="" width="43" height="40"><strong>柚读</strong></a>
   <nav aria-label="主导航" id="nav">
-    <a href="#home" aria-current="location">概览</a><a href="#experience">论文发现</a><a href="#reading">阅读体验</a><a href="#privacy">数据隐私</a><a href="#faq">常见问题</a>
+    <a href="#home" aria-current="location">概览</a><a href="#experience">论文发现</a><a href="#reading">阅读体验</a><a href="#writing">研究写作</a><a href="#privacy">数据隐私</a><a href="#faq">常见问题</a>
   </nav>
   <div class="utilities">
    <button class="theme-toggle" aria-label="切换至深色模式"><svg class="night"><use href="#i-moon"/></svg><svg class="day"><use href="#i-sun"/></svg></button>
@@ -56,7 +56,7 @@
     </div>
     <div class="chapter" aria-hidden="true">
      <h2>发现论文，<br>读懂论文。</h2>
-     <p>从摘要了解研究问题，沿着引用回到原文。<br>检索、精读和核对数据，都在同一个窗口。</p>
+     <p>从摘要了解研究问题，沿着引用回到原文。<br>从多篇论文中找回批注，整理摘录与参考文献。</p>
     </div>
    </div>
    <div class="scene-bottom wrap">
@@ -77,7 +77,7 @@
      <div class="copy">
       <span>01　/　论文搜索</span>
       <h2>先看摘要，再下载</h2>
-      <p>输入「混合检索」，柚读用你配置的模型生成英文检索词，在 arXiv 查找论文。对照中英文摘要，选好分组，再把 PDF 加入论文库。</p>
+      <p>输入「混合检索」，柚读用你配置的模型生成英文检索词，在 arXiv 查找论文。对照中英文摘要，点书签下载论文并加入「稍后阅读」。</p>
       <p>按标题、作者、分类或 arXiv ID 检索。也可以浏览 Hugging Face Daily Papers 收录的 AI 论文。</p>
      </div>
      <a class="shot" href="../Docs/images/discovery.png" aria-label="放大查看论文搜索界面"><img src="../Docs/images/discovery.png" width="1320" height="825" alt="论文搜索 · 先看摘要，再下载"></a>
@@ -87,7 +87,7 @@
       <span>02　/　领域关注</span>
       <h2>跟进一个研究方向</h2>
       <p>把检索条件保存为关注主题。下次打开「我的关注」，刷新列表，即可按提交时间查看新论文。</p>
-      <p>同一篇论文只列一次。读过摘要后，其他主题下的已读状态也会同步。</p>
+      <p>同一篇论文只列一次。回到论文库，按年份、已读状态和是否有译文筛选，安排下一次阅读。</p>
      </div>
      <a class="shot" href="../Docs/images/following.png" aria-label="放大查看领域关注界面"><img src="../Docs/images/following.png" width="1320" height="825" alt="领域关注 · 跟进一个研究方向"></a>
     </article>
@@ -105,7 +105,7 @@
       <span>04　/　速读与精读</span>
       <h2>从研究问题读到实验设计</h2>
       <p>速读概括研究问题、方法和主要结论。精读按知识点展开，说明实验如何设计、比较了哪些方法，以及结论适用的条件。</p>
-      <p>在两种解读间切换，点击引用，回到 PDF 查看上下文。</p>
+      <p>速读和精读共用全文分析。沿同一个案例展开方法细节，点击引用回到 PDF 核对证据。</p>
      </div>
      <a class="shot" href="../Docs/images/explainer.png" aria-label="放大查看速读与精读界面"><img src="../Docs/images/explainer.png" width="1320" height="825" alt="速读与精读 · 从研究问题读到实验设计"></a>
     </article>
@@ -127,6 +127,37 @@
   <p class="mobile-note">应用实图 · 内容与数据为演示示例</p>
  </section>
  <dialog id="zoom" aria-label="应用截图"><button aria-label="关闭大图" autofocus>×</button><img alt=""></dialog>
+ <section class="wrap writing" id="writing" aria-labelledby="write-title">
+  <div>
+   <span>06　/　研究写作</span>
+   <h2 id="write-title">从一条批注，<br>找到当时的证据。</h2>
+   <p>写综述时，还记得某篇论文做过消融实验，却想不起标题？在「我的批注」搜索“消融”，按颜色、原文或译文筛选，点一条摘录就能回到对应的 PDF 页面。</p>
+   <p>把筛选出的摘录和备注存成 Markdown。需要参考文献时，回到论文列表，核对作者和年份，按当前列表导出 BibTeX。</p>
+  </div>
+  <figure>
+   <fieldset>
+    <legend>导出示例</legend>
+    <input type="radio" id="as-md" name="sample" checked><label for="as-md">Markdown</label>
+    <input type="radio" id="as-bib" name="sample"><label for="as-bib">BibTeX</label>
+    <pre class="md"><code><strong># Ranking with Two Retrieval Signals</strong>
+
+## 中文译文 · 第 6 页 · 黄色
+
+&gt; 移除重排步骤后，前十条结果中的相关文档减少。
+
+<strong>**备注**</strong>
+
+消融实验保留了相同的候选集。写作时要区分召回阶段和排序阶段。</code></pre>
+    <pre class="bib"><code><strong>@inproceedings</strong>{yu83b42c5f2671ad09,
+  title = {{Ranking with Two Retrieval Signals}},
+  author = {Lin Wei and Chen Yu},
+  year = {2025},
+  booktitle = {Workshop on Retrieval Studies}
+}</code></pre>
+   </fieldset>
+   <figcaption>虚构论文示例 · 切换格式查看同一篇论文的摘录与题录</figcaption>
+  </figure>
+ </section>
  <section id="privacy" class="privacy">
   <div class="local-line" aria-hidden="true"><svg viewBox="0 0 1440 370" preserveAspectRatio="none">
     <defs><linearGradient id="current" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#8ae9cc"/><stop offset=".57" stop-color="#118772"/><stop offset=".8" stop-color="#ffab36"/><stop offset="1" stop-color="#adeedd"/></linearGradient></defs>
@@ -148,6 +179,8 @@
   <div class="questions">
    <details><summary>我的 Mac 可以使用柚读吗？</summary><p>柚读支持搭载 Apple Silicon 芯片、运行 macOS 14 或更高版本的 Mac。打开屏幕左上角的苹果菜单，在「关于本机」里可以查看芯片和系统版本。</p></details>
    <details><summary>如何安装柚读？</summary><p>下载 YuReader.dmg，打开后将柚读拖入「应用程序」。首次打开后，把英文 PDF 拖进论文库就能开始阅读。也可以在 <a href="https://github.com/creaman/YuReader/releases/latest">GitHub 发行页</a>查看版本说明和校验文件。</p></details>
+   <details><summary>如何从 1.1 升级到 1.2？</summary><p>先完成后台任务，在「设置 → 数据与存储」备份论文库。从 GitHub 发行页下载 1.2 安装包并替换应用，原库可直接打开。从 1.2 起，选择「检查更新…」即可在应用内下载后续版本，支持暂停和续传。校验通过后仍需打开安装包，手动替换应用。</p></details>
+   <details><summary>导出批注会修改原始 PDF 吗？</summary><p>不会。高亮和备注保存在本机。导出的 Markdown 会包含私人备注，分享前请在预览中核对。速读和精读也可以单独导出为 Markdown 或交互式 HTML。</p></details>
    <details><summary>柚读免费吗？是否需要配置模型？</summary><p>柚读免费开源，无需注册。本地阅读、批注及英文检索无需模型。中文检索和摘要翻译需要解读模型。使用翻译、解读和问答前，请在设置中配置自己的模型服务，相关费用由服务商收取。</p></details>
    <details><summary>关注主题后会自动联网吗？</summary><p>新建或修改检索条件时，柚读会获取最近提交的 20 篇论文。此后由你手动刷新，或在列表底部加载更早的论文。取消关注不会删除已入库的 PDF。</p></details>
    <details><summary>能离线查看之前的翻译和笔记吗？</summary><p>可以。已经保存的译文、解读、高亮和备注都能在本机查看。若想全程离线，请关闭自动建库和在线功能，并先取消未完成的联网任务。</p></details>
@@ -161,6 +194,7 @@
   <p>免费开源 <i></i> macOS 14+ <i></i> Apple Silicon</p>
   <a class="primary" href="https://github.com/creaman/YuReader/releases/latest/download/YuReader.dmg"><svg><use href="#i-apple"/></svg>下载 Mac 版</a>
   <div class="meta"><span class="version">GitHub 最新正式版</span><span id="size"></span><span id="count" title="GitHub 各公开版本现有 DMG 附件的下载次数，不含已删除附件"></span></div>
+  <p class="release-note">下载按钮指向 GitHub 最新正式版。安装前请核对版本号。</p>
   <div class="links"><a href="https://github.com/creaman/YuReader/releases/latest">发行说明</a><a href="https://github.com/creaman/YuReader/releases/latest/download/YuReader.dmg.sha256">SHA-256 校验文件</a><a href="https://github.com/creaman/YuReader">源码与构建指南</a></div>
  </section>
 </main>

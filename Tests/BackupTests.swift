@@ -37,7 +37,7 @@ import CryptoKit
         precondition(!rows.isEmpty)
         let id = rows[0].id
         try Library.save(rows,to:source.appendingPathComponent("papers.json"))
-        try Library.save(Organizer(groups:[Shelf(name:"测试",members:[id])],stars:[id]),to:source.appendingPathComponent("collections.json"))
+        try Library.save(Organizer(groups:[Shelf(name:"测试",members:[id])],stars:[id],later:[id]),to:source.appendingPathComponent("collections.json"))
         let subscriptions = source.appendingPathComponent(TopicArchive.filename)
         try Library.save(TopicArchive(topics:[ResearchTopic(name:"Test",field:.title,term:"test")],seen:["123"]),to:subscriptions)
         let quickFile = source.appendingPathComponent(id+"/quick.json")

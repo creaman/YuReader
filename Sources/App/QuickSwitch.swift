@@ -108,7 +108,9 @@ private struct SwitchSearch:NSViewRepresentable {
         var owner:SwitchSearch
         init(_ owner:SwitchSearch){self.owner=owner}
         func controlTextDidChange(_ notification:Notification) {
-            if let field=notification.object as? NSSearchField {owner.text=field.stringValue}
+            guard let field=notification.object as? NSSearchField,
+                  (field.currentEditor() as? NSTextView)?.hasMarkedText() != true else {return}
+            owner.text=field.stringValue
         }
         func control(_ control:NSControl,textView:NSTextView,doCommandBy command:Selector)->Bool {
             guard !textView.hasMarkedText() else {return false}

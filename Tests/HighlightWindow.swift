@@ -143,6 +143,10 @@ import PDFKit
                     input.setMarkedText("zhong",selectedRange:NSRange(location:5,length:0),replacementRange:NSRange(location:NSNotFound,length:0))
                     await pause(260)
                     precondition(v.highlights.records[0].note==nil)
+                    let before=r.mode
+                    r.switchPDF(before == .original ? .comparison : .original)
+                    precondition(r.mode==before && input.hasMarkedText() && v.highlights.editor === editor)
+                    print("PASS preserve in-progress composition on mode switch",side)
                     input.insertText("中文备注\n",replacementRange:NSRange(location:0,length:5))
                     await pause(300)
                     precondition(v.highlights.records.first?.note=="中文备注\n")
@@ -221,7 +225,10 @@ import PDFKit
                     let timer = Timer(timeInterval:0.3,repeats:false) { _ in
                         MainActor.assumeIsolated {
                             precondition(NSApp.modalWindow != nil)
-                            NSApp.stopModal(withCode:.alertSecondButtonReturn)
+                            let buttons = NSApp.modalWindow!.contentView!.subviews.compactMap { $0 as? NSButton }
+                            let delete = buttons.first { $0.title == "删除" }!
+                            precondition(delete.hasDestructiveAction && delete.keyEquivalent.isEmpty)
+                            delete.performClick(nil)
                         }
                     }
                     RunLoop.main.add(timer,forMode:.modalPanel)

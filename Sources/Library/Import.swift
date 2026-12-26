@@ -21,6 +21,17 @@ struct Shelf: Identifiable, Codable {
 struct Organizer: Codable {
     var groups = [Shelf]()
     var stars = Set<String>()
+    // Newest first. Older catalogs have no reading list.
+    var later: [String]?
+
+    @discardableResult
+    mutating func saveForLater(_ id: String) -> Bool {
+        guard later?.contains(id) != true else { return false }
+        if later == nil { later = [] }
+        later?.insert(id, at: 0)
+        return true
+    }
+
     var unread: Set<String>?
 }
 
@@ -34,12 +45,14 @@ struct PaperImport {
     private(set) var selected: String?
     private var byID: [String: Paper]
     let destination: String
+    private let saveForLater: Bool
 
-    init(papers: [Paper], organizer: Organizer, destination: String) {
+    init(papers: [Paper], organizer: Organizer, destination: String, saveForLater: Bool = false) {
         self.papers = papers
         self.organizer = organizer
         self.byID = Dictionary(papers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         self.destination = destination
+        self.saveForLater = saveForLater || destination == "later"
     }
 
     mutating func insert(_ item: Paper) {
@@ -54,6 +67,7 @@ struct PaperImport {
             reused += 1
         }
         selected = item.id
+        if saveForLater && organizer.saveForLater(item.id) { updatedGroups = true }
         if destination == "stars" {
             if organizer.stars.insert(item.id).inserted { updatedGroups = true }
         } else if let i = organizer.groups.firstIndex(where: { $0.id == destination }) {
@@ -70,6 +84,7 @@ extension PaperImport {
 
     static func label(_ id: String, in organizer: Organizer) -> String {
         if id == "knowledge" { return "知识库" }
+        if id == "later" { return "稍后阅读" }
         if id == "stars" { return "我的收藏" }
         return organizer.groups.first { $0.id == id }?.name ?? "全部论文"
     }
@@ -80,6 +95,7 @@ extension Organizer {
         switch scope {
         case "all": return true
         case "knowledge": return indexed()
+        case "later": return later?.contains(id) == true
         case "stars": return stars.contains(id)
         case "loose": return !groups.contains { $0.members.contains(id) }
         default: return groups.first { $0.id == scope }?.members.contains(id) == true

@@ -169,7 +169,7 @@ import CryptoKit
             retiring.removeAll{$0===document}
             retiring.append(document)
         }
-        if retiring.count>16 {retiring.removeFirst(retiring.count-16)}
+        if retiring.count>32 {retiring.removeFirst(retiring.count-32)}
         releaseDraws?.cancel()
         releaseDraws=Task { @MainActor [weak self] in
             do {try await Task.sleep(for:.seconds(4))} catch {return}
@@ -194,7 +194,10 @@ import CryptoKit
     @Published var locateRequest=0
     @Published var browser=LibraryBrowser()
     @Published var indexedIDs=Set<String>()
+    let marks = AnnotationCatalog()
     @Published var scope = "all"
+    @Published var filters = LibraryFilters()
+    @Published var contentFlags = [String:Set<ContentFlag>]()
     @Published var search = ""
     @Published var notice:ReaderNotice?
     @Published private(set) var importProgress:String?
@@ -228,6 +231,13 @@ import CryptoKit
             view.delegate = view.linkDelegate
             view.highlights.history=annotationHistory
             view.highlights.install(view)
+            view.highlights.didMigrate = { [weak self] in self?.refreshMarks($0) }
+            view.highlights.didSave = { [weak self] id, translated, uuid, entry in
+                guard let self, let item = self.papers.first(where: { $0.id == id }) else { return }
+                self.marks.update(item, translated:translated, id:uuid, entry:entry)
+                if self.marks.hasMarks(id) { self.contentFlags[id,default:[]].insert(.annotated) }
+                else { self.contentFlags[id]?.remove(.annotated) }
+            }
             view.highlights.failure = { [weak self] in self?.error=$0 }
             view.activate = { [weak self,weak view] in if let view {self?.activate(view)} }
             view.zoomEnded = { [weak self,weak view] in
@@ -254,6 +264,9 @@ import CryptoKit
             }
             let groups = try Self.readCatalog(Self.groupsFile, empty: Organizer())
             organizer = groups
+            let validIDs = Set(list.map(\.id))
+            var seen = Set<String>()
+            organizer.later = groups.later?.filter { validIDs.contains($0) && seen.insert($0).inserted }
             var catalog=[String:PaperSummary]()
             papers=list.map { item in
                 let record=try? MetadataStore.load(item)
@@ -261,6 +274,7 @@ import CryptoKit
                 catalog[item.id]=PaperSummary(entry,record)
                 return entry
             }
+            for item in papers { refreshMarks(item) }
             summaries=catalog
             browser.restore(Set(catalog.keys))
             indexedIDs=Set(list.filter{$0.indexed}.map{$0.id})
@@ -326,7 +340,7 @@ import CryptoKit
     }
     func restore(_ saved: ReadingPlace) {
         guard let item = papers.first(where: { $0.id == saved.id }) else { return }
-        if current != saved.id { select(saved.id, fromChat:true) }
+        if current != saved.id { select(saved.id, fromChat:true, preserveScope:scope == "annotations") }
         guard current == saved.id else { return }
         let restored = saved.valid(pages:item.pages, translated:canSwitchLanguage)
         switchPDF(restored.mode)
@@ -399,8 +413,8 @@ import CryptoKit
 
     func select(_ id: String,fromChat:Bool=false,preserveScope:Bool=false,recordVisit:Bool=true) {
         if id == current { returnToLibrary(); return }
-        guard papers.contains(where: { $0.id == id }) else { return }
-        guard let target = papers.first(where:{$0.id == id}),
+        guard let target = papers.first(where:{$0.id == id}), flushAnnotations() else { return }
+        guard
               let document = openPDF(target.original), !document.isLocked, document.pageCount == target.pages else {
             error = "无法打开论文库中的 PDF。请重新导入相同的原始文件以修复副本。"
             return
@@ -499,26 +513,26 @@ import CryptoKit
         return true
     }
 
-    func importDiscovery(_ url: URL, paper: ArxivPaper, group: String, confirmed: String?) async throws {
+    func importDiscovery(_ url: URL, paper: ArxivPaper, group: String, confirmed: String?, saveForLater: Bool = false) async throws {
         while let pending = importTask { await pending.value }
         guard !transferring, canEditLibrary() else { throw ReaderError("论文库暂不可写，请稍后重试。") }
-        guard group == "all" || organizer.groups.contains(where: { $0.id == group }) else {
+        guard group == "all" || group == "later" || organizer.groups.contains(where: { $0.id == group }) else {
             throw ReaderError("目标分组已移除，请重新选择。")
         }
         if let existing = match(paper) {
             if existing.exact {
-                if group != "all" { include(existing.paper.id, in: group) }
+                if group != "all" || saveForLater { include(existing.paper.id, in: group,saveForLater:saveForLater) }
                 return
             }
             guard existing.paper.id == confirmed else { throw ReaderError("论文库中出现相似论文，请核对后重试。") }
         }
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void,Error>) in
-            add([url], to: group, openSingle: false, publication: paper) { continuation.resume(with: $0) }
+            add([url], to: group, openSingle: false, publication: paper, saveForLater:saveForLater) { continuation.resume(with: $0) }
         }
     }
 
     func add(_ urls:[URL],to destination:String,openSingle:Bool=true,skipped:Int=0,
-             publication: ArxivPaper? = nil, completion: ((Result<Void,Error>) -> Void)? = nil) {
+             publication: ArxivPaper? = nil, saveForLater: Bool = false, completion: ((Result<Void,Error>) -> Void)? = nil) {
         guard !transferring, canEditLibrary(), !urls.isEmpty else {
             completion?(.failure(ReaderError("论文库暂不可写。")))
             return
@@ -527,6 +541,8 @@ import CryptoKit
         let initial=current
         let initialScope=scope
         let initialSearch=search
+        let initialFilters=filters
+        let initialDiscovery=discovering
         let ticket=UUID()
         lastImport=ticket
         if previous==nil {importProgress="准备导入"}
@@ -547,7 +563,7 @@ import CryptoKit
                 } catch { failures.append(url.lastPathComponent+" · "+error.localizedDescription) }
             }
             // Merge against the latest library so concurrent edits and renames survive.
-            var batch=PaperImport(papers:self.papers,organizer:self.organizer,destination:destination)
+            var batch=PaperImport(papers:self.papers,organizer:self.organizer,destination:destination,saveForLater:saveForLater)
             for item in incoming {
                 if FileManager.default.fileExists(atPath:item.original.path) {batch.insert(item)}
                 else {failures.append(item.title+" · 文件已移除")}
@@ -565,6 +581,7 @@ import CryptoKit
                     }
                 }
                 for item in incoming {
+                    self.refreshMarks(item)
                     self.refreshSummary(item,record:try? MetadataStore.load(item))
                     if item.indexed {self.indexedIDs.insert(item.id)}
                 }
@@ -574,6 +591,7 @@ import CryptoKit
                 }
                 if let id=batch.selected {
                     summary.append(group)
+                    if saveForLater && destination != "later" {summary.append("已加入稍后阅读")}
                     if destination == "knowledge" {
                         let ids = Set(incoming.map(\.id))
                         let candidates = self.papers.filter { ids.contains($0.id) && !$0.indexed }
@@ -590,7 +608,8 @@ import CryptoKit
                     if batch.added>0 {summary.append("新增 \(batch.added) 篇")}
                     if batch.reused>0 {summary.append("已在库中 \(batch.reused) 篇")}
                     let unchanged=self.current==initial && self.scope==initialScope && self.search==initialSearch
-                    if publication == nil && unchanged && (initial==nil || (openSingle && urls.count==1)) {
+                        && self.filters==initialFilters && self.discovering==initialDiscovery
+                    if !saveForLater && destination != "later" && publication == nil && unchanged && (initial==nil || (openSingle && urls.count==1)) {
                         self.changeScope((destination == "knowledge" && self.activeStudy(id) != nil) || self.matches(id,destination) ? destination:"all")
                         self.select(id,recordVisit:false)
                     } else if incoming.count==1 && self.current != id {
@@ -598,7 +617,7 @@ import CryptoKit
                     }
                 }
             } catch {failures.append(error.localizedDescription)}
-            if publication != nil, destination != "all", !self.organizer.groups.contains(where: { $0.id == destination }) {
+            if publication != nil, destination != "all", destination != "later", !self.organizer.groups.contains(where: { $0.id == destination }) {
                 failures.append("目标分组已移除，论文已保留在全部论文。")
             }
             if let failure = failures.first { completion?(.failure(ReaderError(failure))) }
@@ -629,11 +648,13 @@ import CryptoKit
         case .translation(let id):
             if current==id {switchPDF(.chinese)}
         case .tasks: showQueue=true
+        case .reveal(let url): NSWorkspace.shared.activateFileViewerSelecting([url])
         case .back: navigate(forward:false)
         }
     }
 
     func translationReady(_ paper:Paper) {
+        refreshMarks(paper)
         if chat.focus?.document==paper.id && chat.focus?.kind=="中文选区" {chat.focus=nil;chat.message="译文已更新，请重新选择要引用的段落"}
         guard current==paper.id else {return}
         translationRevision &+= 1
@@ -652,6 +673,7 @@ import CryptoKit
     func switchPDF(_ next: ReadingMode, reload: Bool = false) {
         guard let paper, next != mode || reload else { return }
         if !reload && next != .original && !canSwitchLanguage { return }
+        guard reload || flushAnnotations() else {return}
         moving = true
         defer { moving = false }
         sourceView.highlights.closeEditor()
@@ -723,9 +745,9 @@ import CryptoKit
         if dual && synced { align(second) }
     }
     private func confirmRepeat(_ operation:String, paper:Paper) -> Bool {
-        return AppDialog.confirm("确定要重新\(operation)《\(paper.title)》吗？",
-            "已有\(operation)结果。重新处理全部 \(paper.pages) 页会再次调用模型，可能产生费用。成功后将替换原结果，失败时保留原结果。",
-            action:"重新" + operation, destructive:false)
+        return AppDialog.confirm("确定要重新\(operation)吗？",
+            "重新处理全部 \(paper.pages) 页会再次调用模型，可能产生费用。成功后将替换原结果，失败时保留原结果。",
+            subtitle:"《\(paper.title)》", action:"重新" + operation, destructive:false)
     }
     private func signature(_ kind:JobKind, settings:Preferences) -> String {
         var roles: [Purpose] = kind == .translation ? [.translating] : settings.vision ? [.reading,.vision] : [.reading]
@@ -827,7 +849,7 @@ import CryptoKit
     }
     func confirmNewArticle(_ kind:JobKind) {
         guard activeStudy(current)==nil, (kind == .quick ? briefNotes:deepNotes).isEmpty else {return}
-        if AppDialog.confirm(kind == .quick ? "生成速读？":"生成精读？","将向已配置的模型发送论文内容，可能产生费用。",action:"生成",destructive:false) {
+        if let paper, AppDialog.confirm("生成\(kind.rawValue)吗？","将向已配置的模型发送论文内容，可能产生费用。",subtitle:"《\(paper.title)》",action:"生成",destructive:false) {
             analyze(kind)
         }
     }
@@ -849,6 +871,7 @@ import CryptoKit
 
     private func process(_ paper:Paper,kind:JobKind,id:UUID,settings:Preferences) async throws {
         guard FileManager.default.fileExists(atPath:paper.original.path) else { throw ReaderError("原文文件缺失。") }
+        defer { contentFlags[paper.id] = ContentFlag.read(paper, annotated:marks.hasMarks(paper.id)) }
         switch kind {
         case .quick,.deep,.knowledge:
             try await processStudy(paper,kind:kind,id:id,settings:settings)

@@ -91,7 +91,7 @@ enum DiscoveryPDF {
         let session = ModelTransport.session(config)
         defer { session.invalidateAndCancel() }
         var request = URLRequest(url: url, timeoutInterval: 45)
-        request.setValue("YuReader/1.1 (https://yureader.xueqiusoft.com)", forHTTPHeaderField: "User-Agent")
+        request.setValue("YuReader/1.2 (https://yureader.xueqiusoft.com)", forHTTPHeaderField: "User-Agent")
         let (tmp, response) = try await session.download(for: request)
         do {
             try Task.checkCancellation()
@@ -116,12 +116,12 @@ enum DiscoveryPDF {
         if !saving { task?.cancel() }
     }
 
-    func start(_ paper: ArxivPaper, group: String, reader: Reader, confirmed: String? = nil) {
+    func start(_ paper: ArxivPaper, group: String, reader: Reader, confirmed: String? = nil, saveForLater: Bool = false) {
         guard active == nil, !reader.transferring, reader.canEditLibrary() else { return }
         failure = nil
         let match = reader.match(paper)
         if match?.exact == true {
-            if group != "all", let existing = match?.paper { reader.include(existing.id, in: group) }
+            if group != "all" || saveForLater, let existing = match?.paper { reader.include(existing.id, in: group,saveForLater:saveForLater) }
             return
         }
         guard match == nil || match?.paper.id == confirmed else { return }
@@ -139,14 +139,14 @@ enum DiscoveryPDF {
                 } else { resolved = paper }
                 try Task.checkCancellation()
                 if let existing = reader.match(resolved), existing.exact {
-                    if group != "all" { reader.include(existing.paper.id,in:group) }
+                    if group != "all" || saveForLater { reader.include(existing.paper.id,in:group,saveForLater:saveForLater) }
                     return
                 }
                 let file = try await DiscoveryPDF.fetch(resolved)
                 defer { try? FileManager.default.removeItem(at: file) }
                 try Task.checkCancellation()
                 saving = true
-                try await reader.importDiscovery(file, paper: resolved, group: group, confirmed: confirmed)
+                try await reader.importDiscovery(file, paper: resolved, group: group, confirmed: confirmed, saveForLater: saveForLater)
             } catch {
                 if !Task.isCancelled { failure = (paper.id, error.localizedDescription) }
             }

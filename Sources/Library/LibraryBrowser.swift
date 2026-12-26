@@ -65,7 +65,21 @@ extension Reader {
 
     var libraryResults:[Paper] {
         let words=Self.searchWords(search)
-        let items=papers.filter { matches($0.id,scope) && matchesWords($0,words) }
+        let later = organizer.later ?? []
+        let saved = Set(later)
+        let criteria = filters
+        let items = papers.filter { paper in
+            let id = paper.id
+            guard (scope == "later" ? saved.contains(id) : matches(id,scope)),
+                  matchesWords(paper,words) else { return false }
+            if criteria.isEmpty { return true }
+            return criteria.accepts(id, year: summaries[id]?.year, organizer: organizer,
+                saved: saved.contains(id), indexed: indexedIDs.contains(id), content: contentFlags[id] ?? [])
+        }
+        if scope == "later" {
+            let lookup = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+            return later.compactMap { lookup[$0] }
+        }
         let order=scope=="recent" ? LibraryOrder.recent:browser.order
         let ascending=scope != "recent" && browser.ascending
         let rank=Dictionary(uniqueKeysWithValues:browser.visibleOrder.enumerated().map{($1,$0)})
@@ -91,7 +105,7 @@ extension Reader {
         returnToLibrary()
         guard let id=current else {showNotice("请先打开一篇论文");return}
         if !matches(id,scope) {changeScope("all")}
-        else if !libraryResults.contains(where:{$0.id==id}) {search=""}
+        if !libraryResults.contains(where:{$0.id==id}) { search=""; filters = LibraryFilters() }
         columns = .all
         locateRequest += 1
     }

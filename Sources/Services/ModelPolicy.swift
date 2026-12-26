@@ -42,6 +42,11 @@ struct ModelPolicy {
     var forStudy = false
     private var directStudy: Bool { forStudy && provider == .deepSeek && name == "deepseek-flash" }
     var timeout:TimeInterval { directStudy || reserve > 0 ? 240 : 180 }
+    // A truncated structured reply can need the full reasoning and output budget.
+    func requestTimeout(limit:Int) -> TimeInterval {
+        if let retry = studyRetryLimit, limit >= retry { return timeout * 2 }
+        return timeout
+    }
     func outputLimit(_ requested:Int) -> Int {
         directStudy ? min(12000, max(4096, requested)) : requested + reserve
     }

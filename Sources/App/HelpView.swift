@@ -97,7 +97,7 @@ struct HelpCommands: Commands {
             Button("检查更新…") {
                 about()
                 updater.check()
-            }.disabled(updater.isChecking)
+            }.disabled(updater.busy)
         }
         CommandGroup(replacing: .help) {
             Button("柚读使用帮助") { HelpView.navigate(.start); openWindow(id:"help") }
@@ -144,6 +144,27 @@ struct AboutReader: View {
         return release + " (Build " + (info["CFBundleVersion"] as? String ?? "—") + ")"
     }
 
+    @ViewBuilder private func updateAction(_ release:AppRelease,_ package:UpdatePackage)->some View {
+        switch updater.phase {
+        case .idle:
+            Button("下载 \(release.version)",systemImage:"arrow.down.circle"){updater.download()}
+                .buttonStyle(.borderedProminent)
+        case .downloading,.stopping:
+            Button("暂停",systemImage:"pause"){updater.pause()}.disabled(updater.phase == .stopping)
+        case .paused,.failed:
+            Button(updater.phase == .failed ? "重试" : updater.received==package.size ? "校验安装包":"继续下载",
+                   systemImage:"arrow.clockwise"){updater.download()}
+        case .verifying:
+            ProgressView().controlSize(.small)
+        case .ready:
+            Button("在访达中显示",systemImage:"folder"){
+                NSWorkspace.shared.activateFileViewerSelecting([package.file])
+            }.buttonStyle(.borderless)
+            Button("打开安装包",systemImage:"shippingbox"){updater.download(open:true)}
+                .buttonStyle(.borderedProminent)
+        }
+    }
+
     var body: some View {
         Section {
             HStack(spacing:12) {
@@ -154,19 +175,31 @@ struct AboutReader: View {
                 }
                 Spacer()
                 if updater.isChecking { ProgressView().controlSize(.small) }
-                Button("检查更新") { updater.check() }.disabled(updater.isChecking)
+                Button("检查更新") { updater.check() }.disabled(updater.busy)
             }
-            HStack {
-                Text(updater.status).foregroundStyle(.secondary)
-                Spacer()
-                if updater.newer, let release = updater.release {
-                    if let url = release.download {
-                        Link(destination:url) {
-                            Label("下载 \(release.version)", systemImage:"arrow.down.circle")
+            VStack(alignment:.leading,spacing:9) {
+                HStack(spacing:10) {
+                    Text(updater.status).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                    Spacer()
+                    if updater.newer,let release=updater.release {
+                        if let package=updater.package {
+                            updateAction(release,package)
+                        } else {
+                            ExternalLink("查看发行页",destination:release.page)
                         }
-                        .buttonStyle(.borderedProminent).help("在浏览器中下载 DMG，打开后拖入「应用程序」")
-                    } else {
-                        ExternalLink("查看发行页", destination:release.page)
+                    }
+                }
+                if let package=updater.package {
+                    if updater.phase == .ready {
+                        Text("请先保存工作，等待后台任务完成。打开安装包后退出柚读，将 YuReader 拖入「应用程序」并选择「替换」。")
+                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                    } else if updater.phase != .idle {
+                        HStack(spacing:12) {
+                            ProgressView(value:Double(updater.received),total:Double(package.size))
+                                .progressViewStyle(.linear).accessibilityLabel("更新下载进度")
+                            Text(String(format:"%.1f / %.1f MB  ·  %d%%",Double(updater.received)/1e6,Double(package.size)/1e6,updater.received*100/package.size))
+                                .font(.caption.monospacedDigit()).foregroundStyle(.secondary).fixedSize()
+                        }
                     }
                 }
             }

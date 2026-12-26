@@ -140,11 +140,16 @@ body.offline #rail{display:block;position:fixed;top:98px;left:max(22px,calc(50vw
 .trial .answer p{margin:5px 0}
 .trial .restore{margin-top:10px}
 .trial .restore:disabled{opacity:.45;cursor:default}
+.lesson ol{padding-inline-start:1.65em;font-size:.92em;line-height:1.55;overflow-wrap:anywhere}
+.lesson li{padding:4px 0 10px 5px;border-inline-start:1px solid var(--edge)}
+.lesson li::marker{color:var(--blue);font-weight:600}
 .stepper{display:flex;flex-wrap:wrap;gap:5px}
-.stepper button{font-size:13px;line-height:1.4;text-align:left}
+.stepper button{max-width:100%;overflow-wrap:anywhere;font-size:13px;line-height:1.4;text-align:left}
 .stepper button[aria-pressed=true]{color:var(--paper);background:var(--blue)}
 .tiles.steps{grid-template-columns:minmax(0,1fr)}
 .steps .tile[hidden]{display:none}
+.steps.flow .tile b:before{content:attr(data-step) "  "}
+.steps.flow .stepper button:not(:first-child):not(:last-child):before{content:"→ ";opacity:.7}
 @media print{.stepper,.restore{display:none}.steps .tile[hidden]{display:block!important}}
 .route{border-block:1px solid var(--edge);padding:12px 0;margin:20px 0 30px}
 .route summary{font-size:14px;color:var(--muted);cursor:pointer}
@@ -299,6 +304,7 @@ main.addEventListener('toggle',()=>window.onscroll?.(),true)
 function readingActions(config){
   const bridge=window.webkit?.messageHandlers?.reading
   window.readingPosition=null
+  window.sendReference=window.askExcerpt=window.openFigure=null
   if(!bridge || !config)return
   main.querySelectorAll('.source[data-lang="3"]').forEach(button=>button.hidden=!config.translated)
   const send=(action,section,target=-1)=>bridge.postMessage({token:config.token,action,section,target})
@@ -562,22 +568,33 @@ function mountTrial(root){
 function mountSteps(group){
   const nodes=[...group.querySelectorAll('.tile')]
   if(nodes.length<2)return
+  const overview=!group.classList.contains('steps')||group.dataset.overview==='true'
+  if(overview)group.dataset.overview='true'
+  group.classList.add('steps')
   const controls=document.createElement('div')
   controls.className='stepper'
+  controls.setAttribute('role','group')
+  controls.setAttribute('aria-label',group.classList.contains('flow')?'分步查看':'查看各部分')
   const buttons=nodes.map((node,i)=>{
     const b=document.createElement('button')
-    b.textContent=(i+1)+' · '+node.querySelector('b').textContent
+    const label=node.querySelector('b')
+    label.dataset.step=i+1
+    b.textContent=(i+1)+' · '+label.textContent
     controls.append(b)
     return b
   })
   group.querySelector('.stepper')?.remove()
   group.prepend(controls)
-  tabs(controls,buttons,i=>nodes.forEach((node,j)=>node.hidden=i!==j))
+  const showAll=document.createElement('button')
+  showAll.textContent='全部'
+  if(overview)showAll.setAttribute('aria-pressed','true')
+  controls.append(showAll)
+  tabs(controls,[...buttons,showAll],i=>nodes.forEach((node,j)=>node.hidden=i<nodes.length&&i!==j))
 }
 function decorate(){
   for(const b of document.querySelectorAll(".route button")) b.onclick=()=>document.getElementById("p"+b.dataset.section)?.scrollIntoView()
   document.querySelectorAll(".trial").forEach(mountTrial)
-  document.querySelectorAll(".steps").forEach(mountSteps)
+  document.querySelectorAll(".steps,.tiles.flow,.tiles.parts").forEach(mountSteps)
   document.querySelectorAll(".comparison").forEach(mountComparison)
   const headings=[...document.querySelectorAll('main h3,main h1')]
   const rail=document.getElementById('rail')

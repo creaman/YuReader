@@ -24,9 +24,9 @@ extension Reader {
         }
         let clear=NSButton(checkboxWithTitle:"同时删除涉及这篇论文的问答记录",target:nil,action:nil)
         clear.sizeToFit()
-        guard AppDialog.confirm("从论文库删除《\(paper.title)》？",
-            "应用内的 PDF 副本、译文、解读和批注将移到废纸篓，并移除收藏和分组记录。最初导入的文件不受影响。",
-            action:"移到废纸篓", accessory:clear), !queue.hasWork(paper.id),
+        guard AppDialog.confirm("从论文库删除这篇论文吗？",
+            "库内 PDF、译文、解读和批注将移到废纸篓，收藏和分组记录将移除。原始文件不受影响。",
+            subtitle:"《\(paper.title)》", action:"移到废纸篓", accessory:clear), !queue.hasWork(paper.id),
               paper.id.range(of:"^[0-9a-f]{64}$",options:.regularExpression) != nil else { return }
         tryRemoving(paper,clearChat:clear.state == .on)
     }
@@ -36,6 +36,7 @@ extension Reader {
         if current==paper.id {sourceView.highlights.closeEditor();second.highlights.closeEditor()}
         let remaining = papers.filter { $0.id != paper.id }
         var revised = organizer
+        revised.later?.removeAll { $0 == paper.id }
         revised.stars.remove(paper.id)
         revised.unread?.remove(paper.id)
         for i in revised.groups.indices { revised.groups[i].members.remove(paper.id) }
@@ -56,6 +57,8 @@ extension Reader {
             summaries[paper.id]=nil
             if chat.busy {chat.stop()}
             browser.forget(paper.id)
+            marks.remove(paper.id)
+            contentFlags[paper.id] = nil
             indexedIDs.remove(paper.id)
             if clearChat {chat.removeReferences(paper.id)}
             for job in queue.jobs where job.paperID == paper.id { queue.cancel(job.id) }
@@ -74,6 +77,8 @@ extension Reader {
     func changeScope(_ destination: String) {
         browser.refresh()
         scope = destination
+        marks.display(destination == "annotations")
+        filters = LibraryFilters()
         search = ""
     }
 
@@ -84,7 +89,7 @@ extension Reader {
         do {
             try Library.save(updated,to:Self.groupsFile)
             organizer = updated
-            if !["all","recent","stars","loose","knowledge"].contains(scope) && !organizer.groups.contains(where: { $0.id == scope }) {
+            if !["all","recent","later","stars","annotations","loose","knowledge"].contains(scope) && !organizer.groups.contains(where: { $0.id == scope }) {
                 changeScope("all")
             }
         } catch { self.error = error.localizedDescription }
@@ -94,7 +99,23 @@ extension Reader {
             if !data.stars.insert(id).inserted { data.stars.remove(id) }
         }
     }
-    func include(_ id:String,in group:String,remove:Bool = false) {
+    func include(_ id:String,in group:String,remove:Bool = false,saveForLater:Bool = false) {
+        if saveForLater && !remove {
+            guard papers.contains(where:{$0.id == id}) else {return}
+            organize { data in
+                data.saveForLater(id)
+                if let i=data.groups.firstIndex(where:{$0.id==group}) {data.groups[i].members.insert(id)}
+            }
+            return
+        }
+        if group == "later" {
+            guard papers.contains(where: { $0.id == id }) else { return }
+            organize { data in
+                if remove { data.later?.removeAll { $0 == id } }
+                else { data.saveForLater(id) }
+            }
+            return
+        }
         guard let i = organizer.groups.firstIndex(where:{$0.id == group}) else { return }
         organize { data in
             if remove { data.groups[i].members.remove(id) }
@@ -103,7 +124,8 @@ extension Reader {
     }
     func editShelf(_ shelf:Shelf? = nil, paper:String? = nil) {
         let title = shelf == nil ? "新建分组" : "重命名分组"
-        let detail = paper == nil ? "" : "创建后将所选论文加入此分组。"
+        let detail = paper != nil ? "创建后将所选论文加入此分组。" :
+            (shelf == nil ? "为相关论文创建一个分组。" : "修改分组名称不会改变组内论文。")
         guard let name = AppDialog.input(title, detail:detail, placeholder:"分组名称",
                                          initial:shelf?.name ?? "", action:shelf == nil ? "创建" : "保存",
                                          validate:{ [self] value in
@@ -124,32 +146,36 @@ extension Reader {
         if shelf == nil && organizer.groups.contains(where: { $0.id == id }) { changeScope(id) }
     }
     func deleteShelf(_ shelf:Shelf) {
-        guard AppDialog.confirm("删除分组「\(shelf.name)」？",
+        guard AppDialog.confirm("删除这个分组吗？",
             "论文、收藏、中文译文和解读都会保留。",
-            action:"删除分组") else { return }
+            subtitle:"「\(shelf.name)」", action:"删除分组") else { return }
         organize { $0.groups.removeAll { $0.id == shelf.id } }
     }
 }
 
-private struct LibrarySearchField: NSViewRepresentable {
+struct LibrarySearchField: NSViewRepresentable {
     @Binding var text: String
+    var label = "搜索论文"
     func makeCoordinator() -> Coordinator { Coordinator($text) }
     func makeNSView(context: Context) -> NSSearchField {
         let field = NSSearchField()
-        field.placeholderString = "搜索论文…"
-        field.setAccessibilityLabel("搜索论文")
+        field.placeholderString = label + "…"
+        field.setAccessibilityLabel(label)
         field.delegate = context.coordinator
         field.setContentCompressionResistancePriority(.defaultLow, for:.horizontal)
         return field
     }
     func updateNSView(_ field: NSSearchField, context: Context) {
+        guard (field.currentEditor() as? NSTextView)?.hasMarkedText() != true else {return}
         if field.stringValue != text { field.stringValue = text }
     }
     final class Coordinator: NSObject, NSSearchFieldDelegate {
         let text: Binding<String>
         init(_ text: Binding<String>) { self.text = text }
         func controlTextDidChange(_ notification: Notification) {
-            if let field = notification.object as? NSSearchField { text.wrappedValue = field.stringValue }
+            guard let field = notification.object as? NSSearchField,
+                  (field.currentEditor() as? NSTextView)?.hasMarkedText() != true else {return}
+            text.wrappedValue = field.stringValue
         }
     }
 }
@@ -173,8 +199,8 @@ struct LibrarySidebar: View {
             }.pickerStyle(.inline)
         } label:{Image(systemName:"arrow.up.arrow.down")}
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-        .disabled(reader.scope=="recent")
-        .help(reader.scope=="recent" ? "最近阅读按时间倒序显示":"论文排序")
+        .disabled(reader.scope=="recent" || reader.scope=="later")
+        .help(reader.scope=="later" ? "按加入稍后阅读的时间倒序显示" : reader.scope=="recent" ? "最近阅读按时间倒序显示":"论文排序")
         .onChange(of:reader.browser.order){reader.browser.refresh()}
         .onChange(of:reader.browser.ascending){reader.browser.refresh()}
     }
@@ -185,7 +211,7 @@ struct LibrarySidebar: View {
 
     private func drop(_ items: [SidebarItem], into destination: String) -> Bool {
         highlight.target = nil
-        guard destination != "recent" else {return false}
+        guard destination != "recent", destination != "annotations" else {return false}
         let urls = items.compactMap { item -> URL? in
             guard case .file(let url) = item, url.isFileURL else { return nil }
             return url
@@ -204,7 +230,7 @@ struct LibrarySidebar: View {
             return true
         }
         if destination == "stars" { reader.organize { $0.stars.insert(id) } }
-        else if reader.organizer.groups.contains(where: { $0.id == destination }) { reader.include(id, in: destination) }
+        else if destination == "later" || reader.organizer.groups.contains(where: { $0.id == destination }) { reader.include(id, in: destination) }
         else { return false }
         if reader.matches(id,destination) {reader.showNotice("已加入「"+PaperImport.label(destination,in:reader.organizer)+"」")}
         return true
@@ -242,7 +268,7 @@ struct LibrarySidebar: View {
             }
         }
         .dropDestination(for: SidebarItem.self) { items, _ in drop(items, into: id) }
-            isTargeted: { target(id, active: $0 && id != "recent") }
+            isTargeted: { target(id, active: $0 && id != "recent" && id != "annotations") }
         .listRowInsets(EdgeInsets(top:1,leading:4,bottom:1,trailing:4))
         .tag(id)
     }
@@ -258,9 +284,10 @@ struct LibrarySidebar: View {
             }
     }
     func paperRow(_ item:Paper) -> some View {
+        let saved = reader.matches(item.id,"later")
         let starred = reader.organizer.stars.contains(item.id)
         return HStack(alignment:.top,spacing:8) {
-            Image(systemName:"doc.richtext").font(.system(size:13)).foregroundStyle(.secondary).padding(.top,2)
+            Image(systemName:saved ? "bookmark.fill":"doc.richtext").font(.system(size:13)).foregroundStyle(saved ? Color.orange : Color.secondary).padding(.top,2)
                 .overlay(alignment:.topLeading) {
                     if reader.organizer.unread?.contains(item.id) == true {
                         Circle().fill(Color.green).frame(width:6,height:6).offset(x:-8,y:7)
@@ -294,6 +321,9 @@ struct LibrarySidebar: View {
         }
         .draggable(item.id)
         .contextMenu {
+            Button(saved ? "移出稍后阅读" : "加入稍后阅读", systemImage:saved ? "bookmark.slash":"bookmark") {
+                reader.include(item.id,in:"later",remove:saved)
+            }
             Button("论文信息…") { reader.openInfo(item) }
             Divider()
             Menu("管理分组") {
@@ -335,16 +365,18 @@ struct LibrarySidebar: View {
                 reader.returnToLibrary()
                 if id != reader.scope { reader.changeScope(id) }
             })) {
-                DiscoveryRows(shelf:reader.discovery.shelf)
-                    .selectionDisabled()
-                    .listRowInsets(EdgeInsets(top:2,leading:0,bottom:0,trailing:0))
                 Text("论文库").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                     .padding(.leading,6).selectionDisabled()
                 filter("all","全部论文","books.vertical",reader.papers.count)
                 filter("recent","最近阅读","clock",reader.browser.recent.count,tint:.teal)
-                filter("stars","我的收藏","star",reader.organizer.stars.count,tint:.orange)
+                filter("later","稍后阅读","bookmark",reader.organizer.later?.count ?? 0,tint:.orange)
+                filter("stars","我的收藏","star",reader.organizer.stars.count,tint:.yellow)
+                filter("annotations","我的批注","highlighter",reader.marks.count,tint:.indigo)
                 filter("knowledge","知识库","square.stack.3d.up",reader.indexedIDs.count,tint:.purple)
                 filter("loose","未分组","tray",reader.papers.filter { reader.matches($0.id,"loose") }.count,tint:.secondary)
+                DiscoveryRows(shelf:reader.discovery.shelf)
+                    .selectionDisabled()
+                    .listRowInsets(EdgeInsets(top:2,leading:0,bottom:0,trailing:0))
                 HStack(spacing:8) {
                     Text("分组").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                     Spacer()
@@ -363,56 +395,71 @@ struct LibrarySidebar: View {
             .listStyle(.sidebar)
             .frame(height:height * fraction)
             Divider()
-            VStack(spacing: 0) {
-                let items = results
-                HStack(spacing:6) {
-                    LibrarySearchField(text:$reader.search)
-                        .help("在当前分组搜索标题、作者、年份、刊会、DOI、arXiv 或文件名")
-                    if reader.current != nil {
-                        Button {reader.locateCurrent()} label:{Image(systemName:"scope")}
-                            .buttonStyle(.plain).accessibilityLabel("定位当前论文").help("定位当前论文")
+            if reader.scope == "annotations" {
+                AnnotationBrowser(catalog:reader.marks)
+            } else {
+                VStack(spacing: 0) {
+                    let items = results
+                    HStack(spacing:6) {
+                        LibrarySearchField(text:$reader.search)
+                            .help("在当前分组搜索标题、作者、年份、刊会、DOI、arXiv 或文件名")
+                        if reader.current != nil {
+                            Button {reader.locateCurrent()} label:{Image(systemName:"scope")}
+                                .buttonStyle(.plain).accessibilityLabel("定位当前论文").help("定位当前论文")
+                        }
+                        LibraryFilterButton()
+                        sortMenu
+                    }.padding(10)
+                    let selection = Binding<String?>(
+                        get: { reader.discovering ? nil : LibrarySelection.highlighted(reader.current, in:items) },
+                        set: { id in
+                            guard let id, reader.discovering || id != reader.current, items.contains(where: { $0.id == id }) else { return }
+                            reader.select(id)
+                        }
+                    )
+                    ScrollViewReader { proxy in
+                        List(selection:selection) {
+                            ForEach(items) { item in paperRow(item).tag(item.id) }
+                        }.listStyle(.sidebar).id(reader.scope)
+                        .task(id:reader.locateRequest) {
+                            guard reader.locateRequest>0, let id=reader.current else {return}
+                            await Task.yield()
+                            if !Task.isCancelled {proxy.scrollTo(id,anchor:.center)}
+                        }
                     }
-                    sortMenu
-                }.padding(10)
-                let selection = Binding<String?>(
-                    get: { reader.discovering ? nil : LibrarySelection.highlighted(reader.current, in:items) },
-                    set: { id in
-                        guard let id, reader.discovering || id != reader.current, items.contains(where: { $0.id == id }) else { return }
-                        reader.select(id)
+                    .overlay {
+                        if items.isEmpty {
+                            if !reader.filters.isEmpty || !reader.search.isEmpty {
+                                VStack(spacing: 8) {
+                                    Label("没有匹配的论文",systemImage:"magnifyingglass").foregroundStyle(.secondary)
+                                    Button("清除条件") { reader.filters = LibraryFilters(); reader.search = "" }.buttonStyle(.link)
+                                }
+                            } else {
+                                Label(reader.scope=="recent" ? "还没有阅读记录" : reader.scope=="later" ? "拖入论文以稍后阅读" : "拖入 PDF 以导入",
+                                      systemImage:reader.scope=="later" ? "bookmark":"doc.badge.plus")
+                                    .foregroundStyle(.secondary).allowsHitTesting(false)
+                            }
+                        }
                     }
-                )
-                ScrollViewReader { proxy in
-                    List(selection:selection) {
-                        ForEach(items) { item in paperRow(item).tag(item.id) }
-                    }.listStyle(.sidebar).id(reader.scope)
-                    .task(id:reader.locateRequest) {
-                        guard reader.locateRequest>0, let id=reader.current else {return}
-                        await Task.yield()
-                        if !Task.isCancelled {proxy.scrollTo(id,anchor:.center)}
-                    }
+                    Divider()
+                    HStack {
+                        Button { reader.choose() } label: { Label("导入 PDF",systemImage:"plus.circle") }.buttonStyle(.plain)
+                        Spacer()
+                        Text("\(items.count) 篇").font(.caption).foregroundStyle(.secondary)
+                        ListExportButton(label:"导出当前列表 · BibTeX",disabled:items.isEmpty) {
+                            reader.previewExport(WritingExport(content:.references(items),title:"YuReader - 论文引用"))
+                        }
+                    }.padding(13)
                 }
+                .contentShape(Rectangle())
                 .overlay {
-                    if items.isEmpty {
-                        Label(reader.search.isEmpty ? (reader.scope=="recent" ? "还没有阅读记录":"拖入 PDF 以导入") : "没有匹配的论文",
-                              systemImage:reader.search.isEmpty ? "doc.badge.plus" : "magnifyingglass")
-                            .foregroundStyle(.secondary).allowsHitTesting(false)
+                    if highlight.target == "list" {
+                        RoundedRectangle(cornerRadius: 8).stroke(Color.accentColor, lineWidth: 2).padding(3).allowsHitTesting(false)
                     }
                 }
-                Divider()
-                HStack {
-                    Button { reader.choose() } label: { Label("导入 PDF",systemImage:"plus.circle") }.buttonStyle(.plain)
-                    Spacer()
-                    Text("\(items.count) 篇").font(.caption).foregroundStyle(.secondary)
-                }.padding(13)
+                .dropDestination(for: URL.self) { urls, _ in drop(urls.map(SidebarItem.file), into: reader.scope=="recent" ? "all":reader.scope) }
+                    isTargeted: { target("list", active: $0) }
             }
-            .contentShape(Rectangle())
-            .overlay {
-                if highlight.target == "list" {
-                    RoundedRectangle(cornerRadius: 8).stroke(Color.accentColor, lineWidth: 2).padding(3).allowsHitTesting(false)
-                }
-            }
-            .dropDestination(for: URL.self) { urls, _ in drop(urls.map(SidebarItem.file), into: reader.scope=="recent" ? "all":reader.scope) }
-                isTargeted: { target("list", active: $0) }
           }
           .overlay(alignment:.top) {
               Color.clear.frame(height:10).contentShape(Rectangle())

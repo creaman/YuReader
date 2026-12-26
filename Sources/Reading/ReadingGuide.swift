@@ -5,7 +5,7 @@ struct ReadingCache {
     let figures,analysis:URL
     init(root:URL,document:String,vision:String,reader:String) {
         figures=root.appendingPathComponent("reading-v6",isDirectory:true).appendingPathComponent(document,isDirectory:true).appendingPathComponent(vision,isDirectory:true)
-        analysis=figures.appendingPathComponent("analysis-v9",isDirectory:true).appendingPathComponent(reader,isDirectory:true)
+        analysis=figures.appendingPathComponent("analysis-v10",isDirectory:true).appendingPathComponent(reader,isDirectory:true)
     }
 
     func load(pageCount:Int)->ReadingGuide? {
@@ -38,14 +38,17 @@ struct ReadingGuide:Codable {
         plan.valid(count) && example.valid && assets.allSatisfy { (0..<count).contains($0.page) }
     }
 
-    func opening(firstParagraph:String)->String {
+    func opening(firstParagraph:String, reviewed:String? = nil)->String {
+        let overview = reviewed ?? plan.overview
+        if example.outlineOnly == true {return overview}
+        if let teaching=example.teaching { return firstParagraph.contains(teaching.question) ? overview:teaching.question+"　"+overview }
         let scene=example.scene
         guard let c=example.contrast else {
-            return firstParagraph.contains(scene) ? plan.overview:plan.overview+"　虚构示例："+scene
+            return firstParagraph.contains(scene) ? overview:overview+"　虚构示例："+scene
         }
         let answer=c.answer.trimmingCharacters(in:.punctuationCharacters)
-        if !answer.isEmpty && firstParagraph.contains(answer) {return plan.overview}
-        return plan.overview+"　虚构示例："+scene+" "+c.question+" "+c.answer
+        if !answer.isEmpty && firstParagraph.contains(answer) {return overview}
+        return overview+"　虚构示例："+scene+" "+c.question+" "+c.answer
     }
 
     func pointers(quick:Bool,section:Int)->[ReadingPointer] {
@@ -85,7 +88,7 @@ extension Study {
     func understand(_ cache:ReadingCache) async throws -> ReadingGuide {
         try Task.checkCancellation()
         let file=cache.analysis.appendingPathComponent("guide.json")
-        if let saved=cache.load(pageCount:pages.count) {
+        if let saved=cache.load(pageCount:pages.count), saved.example.teaching?.grounded(in:pages) != false {
             await report("复用图表、事实和全文阅读主线")
             try index.persist(saved.facts,experiments:Experiment.extract(saved.assets))
             return saved
@@ -96,7 +99,7 @@ extension Study {
         shared.folder=cache.analysis
         shared.sheet=try await shared.extractSheet(assets)
         let plan=try await shared.plan(assets)
-        let example=try await shared.story(plan)
+        let example=try await shared.story(plan,assets:assets)
         let guide=ReadingGuide(id:UUID(),plan:plan,example:example,assets:assets,facts:shared.sheet)
         guard guide.valid(pages.count) else { throw ReaderError("阅读主线或证据页码无效。") }
         try Task.checkCancellation()
@@ -111,9 +114,10 @@ extension Study {
         let evidence=try await search.contexts(guide.plan)
         var writer=self
         writer.sheet=guide.facts
+        writer.folder=folder.appendingPathComponent(guide.id.uuidString)
         var article=try await writer.compose(quick:quick,plan:guide.plan,example:guide.example,contexts:evidence,assets:guide.assets)
         if !quick {
-            article.lead=guide.opening(firstParagraph:article.sections.first?.paras.first ?? "")
+            article.lead=guide.opening(firstParagraph:article.sections.first?.paras.first ?? "",reviewed:article.lead)
         }
         for i in article.sections.indices {
             article.sections[i].topics=guide.pointers(quick:quick,section:i)
