@@ -31,7 +31,7 @@
  <div class="wrap navbar">
   <a class="brand" href="#home"><img src="assets/mark.svg" alt="" width="43" height="40"><strong>柚读</strong></a>
   <nav aria-label="主导航" id="nav">
-    <a href="#home" aria-current="location">概览</a><a href="#experience">论文发现</a><a href="#reading">阅读体验</a><a href="#writing">研究写作</a><a href="#privacy">数据隐私</a><a href="#faq">常见问题</a>
+    <a href="#home" aria-current="location">概览</a><a href="#experience">论文发现</a><a href="#reading">阅读体验</a><a href="#annotations">研究写作</a><a href="#faq">常见问题</a>
   </nav>
   <div class="utilities">
    <button class="theme-toggle" aria-label="切换至深色模式"><svg class="night"><use href="#i-moon"/></svg><svg class="day"><use href="#i-sun"/></svg></button>
@@ -77,87 +77,106 @@
      <div class="copy">
       <span>01　/　论文搜索</span>
       <h2>先看摘要，再下载</h2>
-      <p>输入「混合检索」，柚读用你配置的模型生成英文检索词，在 arXiv 查找论文。对照中英文摘要，点书签下载论文并加入「稍后阅读」。</p>
-      <p>按标题、作者、分类或 arXiv ID 检索。也可以浏览 Hugging Face Daily Papers 收录的 AI 论文。</p>
+      <p>输入「混合检索」，柚读用你配置的模型生成英文检索词，在 arXiv 查找论文。</p>
+      <p>翻译摘要后，中文逐段显示在原文下方。确认论文与课题相关，再下载 PDF。</p>
      </div>
-     <a class="shot" href="../Docs/images/discovery.png" aria-label="放大查看论文搜索界面"><img src="../Docs/images/discovery.png" width="1320" height="825" alt="论文搜索 · 先看摘要，再下载"></a>
+     <div class="views">
+      <a class="shot" href="assets/tour/search.png" aria-label="放大查看英文摘要"><img src="assets/tour/search.png" width="1320" height="825" alt="英文摘要"></a>
+      <a class="shot" href="assets/tour/discovery.png" aria-label="放大查看论文搜索"><img src="assets/tour/discovery.png" width="1320" height="825" alt="论文搜索"></a>
+     </div>
     </article>
     <article id="following">
      <div class="copy">
       <span>02　/　领域关注</span>
       <h2>跟进一个研究方向</h2>
-      <p>把检索条件保存为关注主题。下次打开「我的关注」，刷新列表，即可按提交时间查看新论文。</p>
-      <p>同一篇论文只列一次。回到论文库，按年份、已读状态和是否有译文筛选，安排下一次阅读。</p>
+      <p>把检索条件保存为关注主题。打开「我的关注」并刷新，按提交时间查看新论文。</p>
+      <p>同一篇论文只列一次。读过摘要后，其他主题下的已读状态也会同步。</p>
      </div>
-     <a class="shot" href="../Docs/images/following.png" aria-label="放大查看领域关注界面"><img src="../Docs/images/following.png" width="1320" height="825" alt="领域关注 · 跟进一个研究方向"></a>
+     <div class="views">
+      <a class="shot" href="assets/tour/following.png" aria-label="放大查看领域关注"><img src="assets/tour/following.png" width="1320" height="825" alt="领域关注"></a>
+     </div>
+    </article>
+    <article id="library">
+     <div class="copy">
+      <span>03　/　论文管理</span>
+      <h2>留出时间读重点论文</h2>
+      <p>在论文详情点书签，PDF 会下载到本机并加入「稍后阅读」。打开论文后，它仍留在列表里。</p>
+      <p>按年份、阅读状态和已有译文组合筛选。移出稍后阅读，原文和批注仍会保留。</p>
+     </div>
+     <div class="views">
+      <a class="shot" href="assets/tour/original.png" aria-label="放大查看原文阅读"><img src="assets/tour/original.png" width="1320" height="825" alt="原文阅读"></a>
+      <a class="shot" href="assets/tour/library.png" aria-label="放大查看论文管理"><img src="assets/tour/library.png" width="1320" height="825" alt="论文管理"></a>
+     </div>
     </article>
     <article id="reading">
      <div class="copy">
-      <span>03　/　双语阅读</span>
+      <span>04　/　双语阅读</span>
       <h2>对照原文读译文</h2>
-      <p>原文与中文 PDF 并排显示。滚动任意一侧，另一侧同步跟随。核对图表或公式时，可以暂时解除联动。</p>
-      <p>选中文字即可高亮或添加备注。批注保存在本机，不改动原始 PDF。</p>
+      <p>切换到「原中对照」，原文与中文 PDF 并排显示。滚动任意一侧，另一侧同步跟随。</p>
+      <p>读到实验结果时，可以暂时解除联动，把原文图表留在眼前，对照译文查看分析。</p>
      </div>
-     <a class="shot" href="../Docs/images/reading.png" aria-label="放大查看双语阅读界面"><img src="../Docs/images/reading.png" width="1320" height="825" alt="双语阅读 · 对照原文读译文"></a>
+     <div class="views">
+      <a class="shot" href="assets/tour/original.png" aria-label="放大查看原文阅读"><img src="assets/tour/original.png" width="1320" height="825" alt="原文阅读"></a>
+      <a class="shot" href="assets/tour/reading.png" aria-label="放大查看双语阅读"><img src="assets/tour/reading.png" width="1320" height="825" alt="双语阅读"></a>
+     </div>
     </article>
     <article id="explainer">
      <div class="copy">
-      <span>04　/　速读与精读</span>
+      <span>05　/　速读与精读</span>
       <h2>从研究问题读到实验设计</h2>
-      <p>速读概括研究问题、方法和主要结论。精读按知识点展开，说明实验如何设计、比较了哪些方法，以及结论适用的条件。</p>
-      <p>速读和精读共用全文分析。沿同一个案例展开方法细节，点击引用回到 PDF 核对证据。</p>
+      <p>为什么把两种检索方法放在一起？先用速读看清问题、方法和主要结论。</p>
+      <p>从同一个知识点进入精读，了解候选集如何合并、指标如何计算，以及结论适用的条件。</p>
      </div>
-     <a class="shot" href="../Docs/images/explainer.png" aria-label="放大查看速读与精读界面"><img src="../Docs/images/explainer.png" width="1320" height="825" alt="速读与精读 · 从研究问题读到实验设计"></a>
+     <div class="views">
+      <a class="shot" href="assets/tour/quick.png" aria-label="放大查看速读"><img src="assets/tour/quick.png" width="1320" height="825" alt="速读"></a>
+      <a class="shot" href="assets/tour/explainer.png" aria-label="放大查看速读与精读"><img src="assets/tour/explainer.png" width="1320" height="825" alt="速读与精读"></a>
+     </div>
     </article>
     <article id="sidechat">
      <div class="copy">
-      <span>05　/　SideChat</span>
+      <span>06　/　SideChat</span>
       <h2>核对每个数字的出处</h2>
-      <p>“多命中了多少？”选中实验结果提问，再点击回答中的引用，回到原文核对样本数、比较基准和统计口径。</p>
-      <p>阅读参考文献时，柚读优先在本地论文库查找。未收录的论文可转到 arXiv 检索。</p>
+      <p>“混合检索比向量检索多命中了多少？”选中实验结果，向 SideChat 提问。</p>
+      <p>点击回答中的引用，回到原文核对样本数、比较基准和统计口径。</p>
      </div>
-     <a class="shot" href="../Docs/images/sidechat.png" aria-label="放大查看 SideChat 界面"><img src="../Docs/images/sidechat.png" width="1320" height="825" alt="SideChat · 核对每个数字的出处"></a>
+     <div class="views">
+      <a class="shot" href="assets/tour/detail.png" aria-label="放大查看精读详情"><img src="assets/tour/detail.png" width="1320" height="825" alt="精读详情"></a>
+      <a class="shot" href="assets/tour/sidechat.png" aria-label="放大查看SideChat"><img src="assets/tour/sidechat.png" width="1320" height="825" alt="SideChat"></a>
+     </div>
+    </article>
+    <article id="annotations">
+     <div class="copy">
+      <span>07　/　我的批注</span>
+      <h2>从一条备注回到原文</h2>
+      <p>记得写过“多命中 7 个查询”，却想不起论文标题？在「我的批注」里搜索摘录或备注。</p>
+      <p>按高亮颜色、原文或译文缩小范围。点击一条批注，回到对应的 PDF 页面。</p>
+     </div>
+     <div class="views">
+      <a class="shot" href="assets/tour/marks.png" aria-label="放大查看批注列表"><img src="assets/tour/marks.png" width="1320" height="825" alt="批注列表"></a>
+      <a class="shot" href="assets/tour/annotations.png" aria-label="放大查看我的批注"><img src="assets/tour/annotations.png" width="1320" height="825" alt="我的批注"></a>
+     </div>
+    </article>
+    <article id="writing">
+     <div class="copy">
+      <span>08　/　研究写作</span>
+      <h2>把阅读成果带进文稿</h2>
+      <p>将筛选出的摘录、页码和备注导出为 Markdown。速读和精读也可以单独保存。</p>
+      <p>整理参考文献时，核对作者、年份和出处，再将单篇论文或当前列表导出为 BibTeX。</p>
+     </div>
+     <div class="views">
+      <a class="shot panel" href="assets/tour/markdown.png" aria-label="放大查看Markdown 批注预览"><img src="assets/tour/markdown.png" width="534" height="446" alt="Markdown 批注预览"></a>
+      <a class="shot panel" href="assets/tour/bibtex.png" aria-label="放大查看BibTeX 题录预览"><img src="assets/tour/bibtex.png" width="534" height="296" alt="BibTeX 题录预览"></a>
+     </div>
     </article>
    </div>
    <div class="stage">
     <div class="frames"></div>
-    <div class="caption"><span>应用实图 · 内容与数据为演示示例</span><div class="markers" role="group" aria-label="选择界面"></div></div>
+    <div class="caption"><span>Build 119 实图 · 演示数据</span><div class="markers" role="group" aria-label="选择界面"></div></div>
    </div>
   </div>
-  <p class="mobile-note">应用实图 · 内容与数据为演示示例</p>
+  <p class="mobile-note">Build 119 实图 · 演示数据</p>
  </section>
  <dialog id="zoom" aria-label="应用截图"><button aria-label="关闭大图" autofocus>×</button><img alt=""></dialog>
- <section class="wrap writing" id="writing" aria-labelledby="write-title">
-  <div>
-   <span>06　/　研究写作</span>
-   <h2 id="write-title">从一条批注，<br>找到当时的证据。</h2>
-   <p>写综述时，还记得某篇论文做过消融实验，却想不起标题？在「我的批注」搜索“消融”，按颜色、原文或译文筛选，点一条摘录就能回到对应的 PDF 页面。</p>
-   <p>把筛选出的摘录和备注存成 Markdown。需要参考文献时，回到论文列表，核对作者和年份，按当前列表导出 BibTeX。</p>
-  </div>
-  <figure>
-   <fieldset>
-    <legend>导出示例</legend>
-    <input type="radio" id="as-md" name="sample" checked><label for="as-md">Markdown</label>
-    <input type="radio" id="as-bib" name="sample"><label for="as-bib">BibTeX</label>
-    <pre class="md"><code><strong># Ranking with Two Retrieval Signals</strong>
-
-## 中文译文 · 第 6 页 · 黄色
-
-&gt; 移除重排步骤后，前十条结果中的相关文档减少。
-
-<strong>**备注**</strong>
-
-消融实验保留了相同的候选集。写作时要区分召回阶段和排序阶段。</code></pre>
-    <pre class="bib"><code><strong>@inproceedings</strong>{yu83b42c5f2671ad09,
-  title = {{Ranking with Two Retrieval Signals}},
-  author = {Lin Wei and Chen Yu},
-  year = {2025},
-  booktitle = {Workshop on Retrieval Studies}
-}</code></pre>
-   </fieldset>
-   <figcaption>虚构论文示例 · 切换格式查看同一篇论文的摘录与题录</figcaption>
-  </figure>
- </section>
  <section id="privacy" class="privacy">
   <div class="local-line" aria-hidden="true"><svg viewBox="0 0 1440 370" preserveAspectRatio="none">
     <defs><linearGradient id="current" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#8ae9cc"/><stop offset=".57" stop-color="#118772"/><stop offset=".8" stop-color="#ffab36"/><stop offset="1" stop-color="#adeedd"/></linearGradient></defs>

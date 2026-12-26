@@ -87,32 +87,55 @@ viewer.onclick=event=>{
 }
 viewer.onclose=()=>enlarged.classList.remove('large')
 const slides=steps.map(step=>{
-  const shot=step.querySelector('.shot'), frame=shot.cloneNode(true)
-  shot.onclick=frame.onclick=preview
+  const views=step.querySelector('.views')
+  const frame=views.cloneNode(true)
+  for(const container of [views,frame]){
+    container.querySelectorAll('a').forEach(a=>a.onclick=preview)
+  }
   const marker=document.createElement('a')
   marker.href='#'+step.id
   marker.title=step.querySelector('h2').textContent
   marker.setAttribute('aria-label',marker.title)
   frames.append(frame)
   markers.append(marker)
-  return {step,frame,marker}
+  return {step,frame,marker,views}
 })
-let selected=-1
+const wide=matchMedia('(min-width:960px) and (min-height:620px)')
+const reduced=matchMedia('(prefers-reduced-motion:reduce)')
 function updateTour(){
   const center=(innerHeight+bar.offsetHeight)/2
-  const index=Math.max(0,slides.findLastIndex(({step})=>step.getBoundingClientRect().top<=center))
-  if(selected===index)return
-  selected=index
-  slides.forEach(({frame,marker},i)=>{
-    frame.inert=i!==index
-    frame.classList.toggle('active',i===index)
-    if(i===index)marker.setAttribute('aria-current','step')
-    else marker.removeAttribute('aria-current')
+  const boxes=slides.map(({step})=>step.getBoundingClientRect())
+  const index=Math.max(0,boxes.findLastIndex(box=>box.top<=center))
+  slides.forEach(({frame,marker,views},i)=>{
+    const active=i===index
+    const box=boxes[i]
+    const threshold=wide.matches ? (i===slides.length-1 ? .44 : .52) : .74
+    const second=box.top+box.height*threshold<=center
+    const shown=wide.matches ? frame : views
+    const last=shown.children.length-1
+    const phase=reduced.matches && i!==slides.length-1 ? last : second ? last : 0
+    const current=shown.children[phase]
+
+    frame.inert=!active
+    frame.classList.toggle('active',active)
+    if(active && !marker.hasAttribute("aria-current"))marker.setAttribute('aria-current','step')
+    else if(!active)marker.removeAttribute('aria-current')
+    for(const shot of shown.children){
+      shot.classList.toggle('shown',shot===current)
+      shot.inert=shot!==current
+    }
   })
 }
 $('.tour').classList.add('enhanced')
-addEventListener('scroll',updateTour,{passive:true})
-addEventListener('resize',updateTour)
+let scheduled=false
+function queueTour(){
+  if(scheduled)return
+  scheduled=true
+  requestAnimationFrame(()=>{scheduled=false;updateTour()})
+}
+addEventListener('scroll',queueTour,{passive:true})
+addEventListener('resize',queueTour)
+reduced.addEventListener('change',queueTour)
 updateTour()
 
 function oldSection(){
