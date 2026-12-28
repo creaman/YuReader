@@ -33,6 +33,5 @@ footer .wrap{justify-content:space-between;padding:35px 0;gap:18px}
 .privacy{padding:clamp(90px,12vh,180px) 0;background:var(--surface)}
 @media(max-width:760px){.privacy .privacy-grid h2{margin-bottom:23px}}
 
-.download .release-note{font-size:.9rem;color:var(--muted);padding:0 18px}
 @media(min-width:761px) and (max-width:1180px){.navbar nav{gap:clamp(12px,1.85vw,22px)}}
 @media(min-width:761px) and (max-width:920px){.navbar .source span{display:none}.navbar .source{padding:8px}}

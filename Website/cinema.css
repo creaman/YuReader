@@ -43,8 +43,6 @@
 @media(max-width:600px){.enhanced .views .panel{width:72%}}
 
 .stage{display:none}
-.caption,.mobile-note{color:var(--muted);font-size:.82rem}
-.mobile-note{text-align:center;padding-bottom:40px}
 #zoom{padding:0;border:0;width:fit-content;max-width:96vw;max-height:94dvh;background:transparent;overflow:auto;overscroll-behavior:contain}
 #zoom::backdrop{background:#031713a8;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 #zoom img{width:min(96vw,144dvh,1320px);border-radius:1.8%;cursor:zoom-in}
@@ -54,7 +52,7 @@ html:has(dialog[open]){overflow:hidden}
 @media(min-width:960px) and (min-height:620px){
  .enhanced .sequence{display:grid;grid-template-columns:30% 65%;gap:5%;align-items:start}
  .enhanced .steps article{min-height:calc(100svh - var(--head));display:flex;align-items:center}
- .enhanced .steps .views,.enhanced .mobile-note{display:none}
+ .enhanced .steps .views{display:none}
  .enhanced .stage{display:flex;flex-direction:column;justify-content:center;position:sticky;top:var(--head);height:calc(100svh - var(--head));width:min(100%,119svh);justify-self:center}
  .frames{display:grid;isolation:isolate;box-shadow:0 28px 76px var(--drop),0 4px 12px var(--drop);border-radius:1.7vw;background:var(--surface)}
  .frames .views{grid-area:1/1;width:100%;opacity:0;pointer-events:none;transition:opacity .36s ease}
@@ -62,8 +60,7 @@ html:has(dialog[open]){overflow:hidden}
  .frames .views:not(.active) .shot{pointer-events:none}
  .enhanced #writing{min-height:calc(135svh - var(--head));padding-bottom:calc(52px + 17svh)}
  .enhanced .steps article:not(#writing){min-height:calc(90svh - var(--head))}
- .caption{display:flex;justify-content:space-between;align-items:center;margin-top:16px}
- .markers{display:flex}
+ .markers{display:flex;justify-content:center;margin-top:16px}
  .markers a{display:grid;place-items:center;width:30px;height:32px}
  .markers a:before{content:"";width:7px;height:7px;border-radius:8px;background:var(--ring);transition:width .35s,background .35s}
  .markers a:hover:before,.markers a[aria-current]:before{background:var(--accent)}
