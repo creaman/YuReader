@@ -2,7 +2,13 @@
 set -eu
 cd "$(dirname "$0")/.."
 d=$(mktemp -d)
-trap 'rm -rf -- "$d"' EXIT
+cleanup() {
+    if [[ -s "$d/mount" ]]; then
+        hdiutil detach "$(cat "$d/mount")" || return 1
+    fi
+    rm -rf -- "$d"
+}
+trap cleanup EXIT
 export TEST_LIBRARY="$d/library"
 export PROBE_OUTPUT="$PWD/build/update-flow"
 mkdir -p "$PROBE_OUTPUT"
@@ -21,7 +27,7 @@ sed -e '/Button("检查更新")/s/$/.background(UpdateMarker(name:"check"))/' \
 -e '/Button("下载 .*updater.download()/s/$/.background(UpdateMarker(name:"download"))/' \
 -e '/Button("暂停",systemImage:/s/$/.background(UpdateMarker(name:"pause"))/' \
 -e '/systemImage:"arrow.clockwise"){updater.download()}/s/$/.background(UpdateMarker(name:"resume"))/' \
--e '/Button("打开安装包"/s/$/.background(UpdateMarker(name:"open"))/' Sources/App/HelpView.swift > "$d/HelpView.swift"
+-e '/Button("安装更新"/s/$/.background(UpdateMarker(name:"open"))/' Sources/App/HelpView.swift > "$d/HelpView.swift"
 cat >> "$d/HelpView.swift" <<'SWIFT'
 @MainActor struct UpdateMarker:NSViewRepresentable {
     final class Weak {weak var value:NSView?}

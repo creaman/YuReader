@@ -136,6 +136,7 @@ private struct ExternalLink: View {
 }
 
 struct AboutReader: View {
+    let installationBlock: @MainActor () -> String?
     @Environment(\.openWindow) private var openWindow
     @ObservedObject private var updater = UpdateChecker.shared
     private let info = Bundle.main.infoDictionary ?? [:]
@@ -160,7 +161,7 @@ struct AboutReader: View {
             Button("在访达中显示",systemImage:"folder"){
                 NSWorkspace.shared.activateFileViewerSelecting([package.file])
             }.buttonStyle(.borderless)
-            Button("打开安装包",systemImage:"shippingbox"){updater.download(open:true)}
+            Button("安装更新",systemImage:"shippingbox"){updater.install(blocked:installationBlock)}
                 .buttonStyle(.borderedProminent)
         }
     }
@@ -191,7 +192,7 @@ struct AboutReader: View {
                 }
                 if let package=updater.package {
                     if updater.phase == .ready {
-                        Text("请先保存工作，等待后台任务完成。打开安装包后退出柚读，将 YuReader 拖入「应用程序」并选择「替换」。")
+                        Text("确认后将打开安装磁盘并退出柚读。将柚读拖入「应用程序」替换旧版，新版启动后会自动清理安装包。")
                             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
                     } else if updater.phase != .idle {
                         HStack(spacing:12) {

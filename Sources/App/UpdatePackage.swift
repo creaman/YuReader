@@ -63,6 +63,7 @@ struct UpdatePackage: Sendable {
         try fm.createDirectory(at:directory,withIntermediateDirectories:true)
         for item in try fm.contentsOfDirectory(at:directory,includingPropertiesForKeys:nil) where
             item.lastPathComponent.range(of:"^[0-9a-f]{64}\\.(part|dmg)$",options:.regularExpression) != nil &&
+            !fm.fileExists(atPath:item.appendingPathExtension("json").path) &&
             ![partial.lastPathComponent,file.lastPathComponent].contains(item.lastPathComponent) {try? fm.removeItem(at:item)}
         if fm.fileExists(atPath:file.path) {return}
         let offset=saved
@@ -100,10 +101,7 @@ struct UpdatePackage: Sendable {
         guard count==size,buffer.isEmpty else {throw Failure.incomplete}
     }
 
-    func verify() async throws -> URL {
-        let fm=FileManager.default
-        let existing=fm.fileExists(atPath:file.path)
-        let path=existing ? file:partial
+    static func matches(_ path:URL,sha:String,size:Int? = nil) throws -> Bool {
         let input=try FileHandle(forReadingFrom:path)
         defer {try? input.close()}
         var hash=SHA256(), count=0
@@ -111,9 +109,17 @@ struct UpdatePackage: Sendable {
             try Task.checkCancellation()
             hash.update(data:data)
             count+=data.count
-            if count>size {break}
+            if let size, count>size {return false}
         }
-        guard count==size,hash.finalize().map({String(format:"%02x",$0)}).joined()==sha else {
+        if let size, count != size {return false}
+        return hash.finalize().map({String(format:"%02x",$0)}).joined()==sha
+    }
+
+    func verify() async throws -> URL {
+        let fm=FileManager.default
+        let existing=fm.fileExists(atPath:file.path)
+        let path=existing ? file:partial
+        guard try Self.matches(path,sha:sha,size:size) else {
             try fm.removeItem(at:path)
             throw Failure.checksum
         }

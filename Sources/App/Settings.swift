@@ -403,7 +403,16 @@ struct ModelSettings: View {
         case .components:
             ComponentSettings()
         case .about:
-            AboutReader()
+            AboutReader(installationBlock: {
+                if dirty { return "请先保存或撤销设置更改。" }
+                if form.testing || reader.transferring || reader.download.active != nil || reader.download.saving ||
+                    reader.importProgress != nil || reader.queue.count > 0 || !Components.shared.running.isEmpty ||
+                    reader.chat.busy || reader.discovery.translations.hasPendingJobs || reader.discovery.shelf.busy {
+                    return "请等待后台任务完成后再安装。"
+                }
+                if reader.infoDraft != nil { return "请先完成论文信息编辑。" }
+                return nil
+            })
         case .storage:
             StorageSettings(form: form)
         }

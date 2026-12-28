@@ -1,6 +1,6 @@
 # YuReader · 柚读
 
-**1.2.1 · Build 120**　 Apple Silicon · macOS 14+ · AGPL-3.0-only
+**1.2.2 · Build 121**　 Apple Silicon · macOS 14+ · AGPL-3.0-only
 
 YuReader is an open-source PDF reader for Apple silicon Macs. Find papers on arXiv, read the original alongside a Chinese translation, and follow citations back to the PDF. Search your annotations across papers and export notes and references for writing. The interface and user guide are in Chinese.
 
@@ -14,7 +14,7 @@ Download the signed `YuReader.dmg` and checksum from [GitHub Releases](https://g
 
 Finish pending tasks and back up your library before upgrading. Open your existing 1.1 library or restore a 1.1 backup. Keep the pre-upgrade backup and avoid writing to the upgraded library with older versions.
 
-Starting with 1.2, choose **Check for Updates** in the app menu. You can pause and resume downloads. After verification, open the disk image, quit YuReader and drag the app to Applications.
+Starting with 1.2, choose **Check for Updates** in the app menu. You can pause and resume downloads. Starting with 1.2.2, finish background tasks and confirm Install Update. YuReader opens the disk image and quits. Drag the app to Applications and launch it there to eject the image and remove the cached download.
 
 ## From search to source
 
@@ -82,7 +82,7 @@ Building YuReader requires macOS 14 or later on Apple Silicon and Xcode Command 
 git clone https://github.com/creaman/YuReader.git
 cd YuReader
 ./build.sh --app
-open build/1.2.1/YuReader.app
+open build/1.2.2/YuReader.app
 ```
 
 Local builds use an ad hoc signature. The first build fetches a checksum-verified private runtime archive. No system Python or Docker installation is required to build or use the app. Back up your library before testing. Backups exclude API keys.

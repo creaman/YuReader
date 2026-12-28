@@ -30,6 +30,16 @@ import Foundation
         for tag in ["v1.0.0-build.0","v1.0.0-build.100-rc","v1.0.0-build.2-build.3"] {
             precondition((try? sample(tag).compare(to:"1.0.0",build:99)) == nil)
         }
+        func message(_ status:Int, _ headers:[String:String] = [:]) -> String {
+            let response = HTTPURLResponse(url:AppRelease.history,statusCode:status,httpVersion:nil,headerFields:headers)!
+            return AppRelease.failureMessage(AppRelease.ResponseError(response:response))
+        }
+        precondition(message(429).contains("限流"))
+        precondition(message(403,["X-RateLimit-Remaining":"0","X-RateLimit-Reset":String(Int(Date().timeIntervalSince1970)+900)]).contains("后重试"))
+        precondition(message(403).contains("HTTP 403"))
+        precondition(message(503).contains("HTTP 503"))
+        precondition(AppRelease.failureMessage(URLError(.timedOut)).contains(URLError(.timedOut).localizedDescription))
+        precondition(AppRelease.failureMessage(URLError(.cannotParseResponse)).contains("无法解析"))
         print("PASS update fixtures")
         if CommandLine.arguments.contains("--live") {
             let live = try await AppRelease.latest()

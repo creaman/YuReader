@@ -2,6 +2,19 @@ import SwiftUI
 import PDFKit
 
 @MainActor final class AppLifecycle: NSObject, NSApplicationDelegate {
+    private var checkedInstallation = false
+    func readerDidAppear(_ reader: Reader) {
+        self.reader = reader
+        queue = reader.queue
+        guard !checkedInstallation,
+              let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
+              let number = Bundle.main.infoDictionary?["CFBundleVersion"] as? String,
+              let build = Int(number) else { return }
+        checkedInstallation = true
+        Task(priority:.utility) {
+            await UpdateInstallation.cleanup(in:Library.updates,application:Bundle.main.bundleURL,version:version,build:build)
+        }
+    }
     weak var reader: Reader?
     weak var queue: JobQueue?
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -50,7 +63,7 @@ private let appName = Bundle.main.object(forInfoDictionaryKey:"CFBundleDisplayNa
         Window(appName, id: "reader") {
             Workspace().environmentObject(reader)
                 .frame(minWidth: 990, minHeight: 610)
-                .onAppear { lifecycle.queue = reader.queue; lifecycle.reader = reader }
+                .onAppear { lifecycle.readerDidAppear(reader) }
                 .onChange(of:appearance, initial:true) { appearance.apply() }
                 .onReceive(NotificationCenter.default.publisher(for:NSApplication.willResignActiveNotification)) { _ in reader.remember() }
                 .onReceive(NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)) { _ in reader.remember() }

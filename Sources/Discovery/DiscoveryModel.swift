@@ -117,6 +117,7 @@ struct AbstractCache {
     @Published var expanded = false
     private var cache = AbstractCache()
     private var jobs = [String:Task<Void,Never>]()
+    var hasPendingJobs: Bool { !jobs.isEmpty }
     private var activeKey: String?
 
     private func cacheKey(_ prefs:Preferences, _ paper:ArxivPaper) -> String? {

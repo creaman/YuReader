@@ -51,6 +51,30 @@ struct AppRelease: Decodable {
         return remote.lexicographicallyPrecedes(local) ? .orderedAscending : .orderedDescending
     }
 
+    struct ResponseError: LocalizedError {
+        let response: HTTPURLResponse
+        var errorDescription: String? {
+            let code = response.statusCode
+            if code == 429 || (code == 403 && (response.value(forHTTPHeaderField:"X-RateLimit-Remaining") == "0" || response.value(forHTTPHeaderField:"Retry-After") != nil)) {
+                if let value = response.value(forHTTPHeaderField:"X-RateLimit-Reset"), let seconds = TimeInterval(value),
+                   seconds > Date().timeIntervalSince1970, seconds < Date().timeIntervalSince1970 + 86400 {
+                    let time = Date(timeIntervalSince1970:seconds).formatted(date:.omitted,time:.shortened)
+                    return "GitHub 请求已限流，请在 \(time) 后重试，或查看历史版本。"
+                }
+                return "GitHub 请求已限流，请稍后重试或查看历史版本。"
+            }
+            return "GitHub 更新接口返回 HTTP \(code)，请稍后重试或查看历史版本。"
+        }
+    }
+
+    static func failureMessage(_ error: Error) -> String {
+        if error is DecodingError || (error as? URLError)?.code == .cannotParseResponse {
+            return "无法解析 GitHub 版本信息，请查看历史版本。"
+        }
+        if let http = error as? ResponseError { return http.localizedDescription }
+        return "检查失败：\(error.localizedDescription)"
+    }
+
     static func latest() async throws -> AppRelease {
         let endpoint = URL(string:"https://api.github.com/repos/creaman/YuReader/releases/latest")!
         var request = URLRequest(url:endpoint, cachePolicy:.reloadIgnoringLocalCacheData, timeoutInterval:15)
@@ -59,9 +83,10 @@ struct AppRelease: Decodable {
         let session = URLSession(configuration:.ephemeral)
         defer { session.invalidateAndCancel() }
         let (data,response) = try await session.data(for:request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+        guard let http = response as? HTTPURLResponse else {
             throw URLError(.badServerResponse)
         }
+        guard http.statusCode == 200 else { throw ResponseError(response:http) }
         return try JSONDecoder().decode(Self.self, from:data)
     }
 }
@@ -103,7 +128,7 @@ struct AppRelease: Decodable {
                     if received>0 {phase = .paused; status = received==package.size ? "已下载，等待校验。":"下载已暂停。"}
                 }
             } catch {
-                status = "检查失败，请稍后重试或查看历史版本。"
+                status = AppRelease.failureMessage(error)
             }
         }
     }
@@ -132,8 +157,36 @@ struct AppRelease: Decodable {
         worker?.cancel()
     }
 
-    func download(open:Bool=false) {
-        guard !busy,let package, !open || phase == .ready else {return}
+    func install(blocked: @escaping @MainActor () -> String?) {
+        guard !busy, phase == .ready, let package, let release else { return }
+        if let reason = blocked() { status = reason; return }
+        guard AppDialog.confirm("退出柚读并安装更新？", "请先保存工作。打开安装磁盘后，将柚读拖入「应用程序」并选择「替换」。",
+                                subtitle:"柚读 " + release.displayVersion,action:"退出并安装",destructive:false) else { return }
+        phase = .verifying
+        status = "正在校验并打开安装磁盘…"
+        worker = Task {
+            defer { worker = nil }
+            do {
+                let volume = try await UpdateInstallation.prepare(package,release:release)
+                phase = .ready
+                if let reason = blocked() { status = reason; return }
+                guard NSWorkspace.shared.open(volume) else {
+                    status = "无法打开安装磁盘，请在访达中查看安装包。"
+                    return
+                }
+                if let reason = blocked() { status = reason; return }
+                status = "安装磁盘已打开。"
+                NSApp.terminate(nil)
+            } catch {
+                received = package.saved
+                phase = .failed
+                status = error.localizedDescription
+            }
+        }
+    }
+
+    func download() {
+        guard !busy,let package else {return}
         let verifying=package.saved==package.size
         phase=verifying ? .verifying:.downloading
         status=verifying ? "正在校验安装包…":"正在下载更新…"
@@ -146,10 +199,10 @@ struct AppRelease: Decodable {
                 try Task.checkCancellation()
                 phase = .verifying
                 status="正在校验安装包…"
-                let path=try await package.verify()
+                _ = try await package.verify()
+                received = package.size
                 phase = .ready
                 status="安装包已通过校验。"
-                if open && !NSWorkspace.shared.open(path) {status="无法打开安装包，请在访达中查看。"}
             } catch {
                 received=package.saved
                 if Task.isCancelled {
